@@ -1,0 +1,2340 @@
+{
+  "machine": "Mac17,3 Apple M5 16 GiB",
+  "macos": "27.0 (26A428)",
+  "python": "3.12.13",
+  "ffmpeg": "9.0.1",
+  "pyav": "19.0.2",
+  "test_environment": "Fresh process per run",
+  "same_detections_and_original_png_hashes_as_v02": {
+    "flash": {
+      "v0.1-flash-1": true,
+      "v0.1-flash-2": true,
+      "v0.1-flash-3": true,
+      "v0.2-flash-1": true,
+      "v0.2-flash-2": true,
+      "v0.2-flash-3": true,
+      "v0.3-flash-1-1": true,
+      "v0.3-flash-1-2": true,
+      "v0.3-flash-1-3": true,
+      "v0.3-flash-2-1": true,
+      "v0.3-flash-2-2": true,
+      "v0.3-flash-2-3": true,
+      "v0.3-flash-3-1": true,
+      "v0.3-flash-3-2": true,
+      "v0.3-flash-3-3": true,
+      "v0.3-flash-4-1": true,
+      "v0.3-flash-4-2": true,
+      "v0.3-flash-4-3": true
+    },
+    "stress": {
+      "v0.1-stress-1": true,
+      "v0.1-stress-2": true,
+      "v0.1-stress-3": true,
+      "v0.2-stress-1": true,
+      "v0.2-stress-2": true,
+      "v0.2-stress-3": true,
+      "v0.3-stress-1-1": true,
+      "v0.3-stress-1-2": true,
+      "v0.3-stress-1-3": true,
+      "v0.3-stress-2-1": true,
+      "v0.3-stress-2-2": true,
+      "v0.3-stress-2-3": true,
+      "v0.3-stress-3-1": true,
+      "v0.3-stress-3-2": true,
+      "v0.3-stress-3-3": true,
+      "v0.3-stress-4-1": true,
+      "v0.3-stress-4-2": true,
+      "v0.3-stress-4-3": true
+    }
+  },
+  "variants": {
+    "v0.1-flash": {
+      "median": {
+        "seconds": 15.374,
+        "frames_per_second": 12.49,
+        "process_peak_rss_bytes": 199245824
+      },
+      "runs": [
+        {
+          "run": 1,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engine": "Apple Vision",
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "seconds": 19.613,
+          "frames_per_second": 9.79,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "source_bytes": 305113,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "unmatched": [],
+          "process_peak_rss_bytes": 194576384
+        },
+        {
+          "run": 2,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engine": "Apple Vision",
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "seconds": 15.374,
+          "frames_per_second": 12.49,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "source_bytes": 305113,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "unmatched": [],
+          "process_peak_rss_bytes": 199245824
+        },
+        {
+          "run": 3,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engine": "Apple Vision",
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "seconds": 12.752,
+          "frames_per_second": 15.06,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "source_bytes": 305113,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "unmatched": [],
+          "process_peak_rss_bytes": 200409088
+        }
+      ]
+    },
+    "v0.1-stress": {
+      "median": {
+        "seconds": 2.363,
+        "frames_per_second": 30.47,
+        "process_peak_rss_bytes": 165199872
+      },
+      "runs": [
+        {
+          "run": 1,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engine": "Apple Vision",
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "seconds": 2.371,
+          "frames_per_second": 30.37,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "source_bytes": 55935,
+          "expected": {
+            "1": 12,
+            "2": 0,
+            "8": 0
+          },
+          "correct": {
+            "1": 7,
+            "2": 0,
+            "8": 0
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "unmatched": [],
+          "process_peak_rss_bytes": 164986880
+        },
+        {
+          "run": 2,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engine": "Apple Vision",
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "seconds": 2.363,
+          "frames_per_second": 30.47,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "source_bytes": 55935,
+          "expected": {
+            "1": 12,
+            "2": 0,
+            "8": 0
+          },
+          "correct": {
+            "1": 7,
+            "2": 0,
+            "8": 0
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "unmatched": [],
+          "process_peak_rss_bytes": 165658624
+        },
+        {
+          "run": 3,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engine": "Apple Vision",
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "seconds": 2.17,
+          "frames_per_second": 33.18,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "source_bytes": 55935,
+          "expected": {
+            "1": 12,
+            "2": 0,
+            "8": 0
+          },
+          "correct": {
+            "1": 7,
+            "2": 0,
+            "8": 0
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "unmatched": [],
+          "process_peak_rss_bytes": 165199872
+        }
+      ]
+    },
+    "v0.2-flash": {
+      "median": {
+        "seconds": 11.258,
+        "frames_per_second": 17.05,
+        "process_peak_rss_bytes": 203505664
+      },
+      "runs": [
+        {
+          "run": 1,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engine": "Apple Vision",
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "seconds": 11.469,
+          "frames_per_second": 16.74,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "source_bytes": 305113,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "unmatched": [],
+          "process_peak_rss_bytes": 203505664
+        },
+        {
+          "run": 2,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engine": "Apple Vision",
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "seconds": 11.258,
+          "frames_per_second": 17.05,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "source_bytes": 305113,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "unmatched": [],
+          "process_peak_rss_bytes": 199770112
+        },
+        {
+          "run": 3,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engine": "Apple Vision",
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "seconds": 11.005,
+          "frames_per_second": 17.45,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "source_bytes": 305113,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "unmatched": [],
+          "process_peak_rss_bytes": 206045184
+        }
+      ]
+    },
+    "v0.2-stress": {
+      "median": {
+        "seconds": 2.267,
+        "frames_per_second": 31.76,
+        "process_peak_rss_bytes": 165134336
+      },
+      "runs": [
+        {
+          "run": 1,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engine": "Apple Vision",
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "seconds": 2.379,
+          "frames_per_second": 30.26,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "source_bytes": 55935,
+          "expected": {
+            "1": 12,
+            "2": 0,
+            "8": 0
+          },
+          "correct": {
+            "1": 7,
+            "2": 0,
+            "8": 0
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "unmatched": [],
+          "process_peak_rss_bytes": 165134336
+        },
+        {
+          "run": 2,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engine": "Apple Vision",
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "seconds": 2.132,
+          "frames_per_second": 33.77,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "source_bytes": 55935,
+          "expected": {
+            "1": 12,
+            "2": 0,
+            "8": 0
+          },
+          "correct": {
+            "1": 7,
+            "2": 0,
+            "8": 0
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "unmatched": [],
+          "process_peak_rss_bytes": 167690240
+        },
+        {
+          "run": 3,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engine": "Apple Vision",
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "seconds": 2.267,
+          "frames_per_second": 31.76,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "source_bytes": 55935,
+          "expected": {
+            "1": 12,
+            "2": 0,
+            "8": 0
+          },
+          "correct": {
+            "1": 7,
+            "2": 0,
+            "8": 0
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "unmatched": [],
+          "process_peak_rss_bytes": 164921344
+        }
+      ]
+    },
+    "v0.3-flash-1": {
+      "median": {
+        "seconds": 11.731705875135958,
+        "frames_per_second": 16.365906377428246,
+        "process_peak_rss_bytes": 204619776
+      },
+      "runs": [
+        {
+          "run": 1,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 1,
+          "detail": false,
+          "ocr_frames": 192,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "seconds": 11.731705875135958,
+          "frames_per_second": 16.365906377428246,
+          "ocr_frames_per_second": 16.365906377428246,
+          "process_peak_rss_bytes": 201293824,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "source_bytes": 305113,
+          "result_bytes": 12843
+        },
+        {
+          "run": 2,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 1,
+          "detail": false,
+          "ocr_frames": 192,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 11.222246875055134,
+          "frames_per_second": 17.108873306537085,
+          "ocr_frames_per_second": 17.108873306537085,
+          "process_peak_rss_bytes": 213401600,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "source_bytes": 305113,
+          "result_bytes": 12866
+        },
+        {
+          "run": 3,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 1,
+          "detail": false,
+          "ocr_frames": 192,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 12.544510458828881,
+          "frames_per_second": 15.30549961516191,
+          "ocr_frames_per_second": 15.30549961516191,
+          "process_peak_rss_bytes": 204619776,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "source_bytes": 305113,
+          "result_bytes": 12864
+        }
+      ]
+    },
+    "v0.3-flash-2": {
+      "median": {
+        "seconds": 9.927231292007491,
+        "frames_per_second": 19.340740066626736,
+        "process_peak_rss_bytes": 241991680
+      },
+      "runs": [
+        {
+          "run": 1,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 2,
+          "detail": false,
+          "ocr_frames": 192,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "seconds": 9.487304083770141,
+          "frames_per_second": 20.23757205468442,
+          "ocr_frames_per_second": 20.23757205468442,
+          "process_peak_rss_bytes": 236158976,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "source_bytes": 305113,
+          "result_bytes": 12840
+        },
+        {
+          "run": 2,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 2,
+          "detail": false,
+          "ocr_frames": 192,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 10.759914041962475,
+          "frames_per_second": 17.844008720815168,
+          "ocr_frames_per_second": 17.844008720815168,
+          "process_peak_rss_bytes": 247070720,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "source_bytes": 305113,
+          "result_bytes": 12866
+        },
+        {
+          "run": 3,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 2,
+          "detail": false,
+          "ocr_frames": 192,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 9.927231292007491,
+          "frames_per_second": 19.340740066626736,
+          "ocr_frames_per_second": 19.340740066626736,
+          "process_peak_rss_bytes": 241991680,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "source_bytes": 305113,
+          "result_bytes": 12865
+        }
+      ]
+    },
+    "v0.3-flash-3": {
+      "median": {
+        "seconds": 10.190713749965653,
+        "frames_per_second": 18.840682282989956,
+        "process_peak_rss_bytes": 282411008
+      },
+      "runs": [
+        {
+          "run": 1,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 3,
+          "detail": false,
+          "ocr_frames": 192,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "seconds": 11.738097833003849,
+          "frames_per_second": 16.356994355606428,
+          "ocr_frames_per_second": 16.356994355606428,
+          "process_peak_rss_bytes": 264749056,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "source_bytes": 305113,
+          "result_bytes": 12843
+        },
+        {
+          "run": 2,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 3,
+          "detail": false,
+          "ocr_frames": 192,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 10.190713749965653,
+          "frames_per_second": 18.840682282989956,
+          "ocr_frames_per_second": 18.840682282989956,
+          "process_peak_rss_bytes": 283410432,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "source_bytes": 305113,
+          "result_bytes": 12866
+        },
+        {
+          "run": 3,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 3,
+          "detail": false,
+          "ocr_frames": 192,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 9.807406791020185,
+          "frames_per_second": 19.577040505324835,
+          "ocr_frames_per_second": 19.577040505324835,
+          "process_peak_rss_bytes": 282411008,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "source_bytes": 305113,
+          "result_bytes": 12865
+        }
+      ]
+    },
+    "v0.3-flash-4": {
+      "median": {
+        "seconds": 13.084378791041672,
+        "frames_per_second": 14.673986672676763,
+        "process_peak_rss_bytes": 293421056
+      },
+      "runs": [
+        {
+          "run": 1,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 4,
+          "detail": false,
+          "ocr_frames": 192,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "seconds": 9.947269167052582,
+          "frames_per_second": 19.30177989311316,
+          "ocr_frames_per_second": 19.30177989311316,
+          "process_peak_rss_bytes": 293421056,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "source_bytes": 305113,
+          "result_bytes": 12840
+        },
+        {
+          "run": 2,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 4,
+          "detail": false,
+          "ocr_frames": 192,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 13.084378791041672,
+          "frames_per_second": 14.673986672676763,
+          "ocr_frames_per_second": 14.673986672676763,
+          "process_peak_rss_bytes": 299499520,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "source_bytes": 305113,
+          "result_bytes": 12866
+        },
+        {
+          "run": 3,
+          "decoded": 192,
+          "analyzed": 192,
+          "missing_pts": 0,
+          "duration_ms": 6400,
+          "last_ms": 6367,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 4,
+          "detail": false,
+          "ocr_frames": 192,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 14.060203083092347,
+          "frames_per_second": 13.655563782779463,
+          "ocr_frames_per_second": 13.655563782779463,
+          "process_peak_rss_bytes": 291520512,
+          "evidence_bytes": 2692178,
+          "evidence_images": 25,
+          "expected": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "correct": {
+            "1": 13,
+            "2": 6,
+            "8": 6
+          },
+          "missed": [],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "flashes-1080p.mp4",
+          "source_bytes": 305113,
+          "result_bytes": 12866
+        }
+      ]
+    },
+    "v0.3-stress-1": {
+      "median": {
+        "seconds": 3.144425499951467,
+        "frames_per_second": 22.897664454480253,
+        "process_peak_rss_bytes": 173965312
+      },
+      "runs": [
+        {
+          "run": 1,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 1,
+          "detail": false,
+          "ocr_frames": 72,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 3.144425499951467,
+          "frames_per_second": 22.897664454480253,
+          "ocr_frames_per_second": 22.897664454480253,
+          "process_peak_rss_bytes": 173965312,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "expected": {
+            "1": 12
+          },
+          "correct": {
+            "1": 7
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "source_bytes": 55935,
+          "result_bytes": 3971
+        },
+        {
+          "run": 2,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 1,
+          "detail": false,
+          "ocr_frames": 72,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 2.682634042110294,
+          "frames_per_second": 26.83929260189407,
+          "ocr_frames_per_second": 26.83929260189407,
+          "process_peak_rss_bytes": 174211072,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "expected": {
+            "1": 12
+          },
+          "correct": {
+            "1": 7
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "source_bytes": 55935,
+          "result_bytes": 3969
+        },
+        {
+          "run": 3,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 1,
+          "detail": false,
+          "ocr_frames": 72,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 6.418461958877742,
+          "frames_per_second": 11.217640684216049,
+          "ocr_frames_per_second": 11.217640684216049,
+          "process_peak_rss_bytes": 162463744,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "expected": {
+            "1": 12
+          },
+          "correct": {
+            "1": 7
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "source_bytes": 55935,
+          "result_bytes": 3971
+        }
+      ]
+    },
+    "v0.3-stress-2": {
+      "median": {
+        "seconds": 2.6569817911367863,
+        "frames_per_second": 27.098416797653282,
+        "process_peak_rss_bytes": 185942016
+      },
+      "runs": [
+        {
+          "run": 1,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 2,
+          "detail": false,
+          "ocr_frames": 72,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 2.6569817911367863,
+          "frames_per_second": 27.098416797653282,
+          "ocr_frames_per_second": 27.098416797653282,
+          "process_peak_rss_bytes": 182091776,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "expected": {
+            "1": 12
+          },
+          "correct": {
+            "1": 7
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "source_bytes": 55935,
+          "result_bytes": 3972
+        },
+        {
+          "run": 2,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 2,
+          "detail": false,
+          "ocr_frames": 72,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 3.0417282909620553,
+          "frames_per_second": 23.67075330624861,
+          "ocr_frames_per_second": 23.67075330624861,
+          "process_peak_rss_bytes": 187072512,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "expected": {
+            "1": 12
+          },
+          "correct": {
+            "1": 7
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "source_bytes": 55935,
+          "result_bytes": 3970
+        },
+        {
+          "run": 3,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 2,
+          "detail": false,
+          "ocr_frames": 72,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 2.332371124997735,
+          "frames_per_second": 30.869872820977374,
+          "ocr_frames_per_second": 30.869872820977374,
+          "process_peak_rss_bytes": 185942016,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "expected": {
+            "1": 12
+          },
+          "correct": {
+            "1": 7
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "source_bytes": 55935,
+          "result_bytes": 3971
+        }
+      ]
+    },
+    "v0.3-stress-3": {
+      "median": {
+        "seconds": 2.423824416939169,
+        "frames_per_second": 29.705121995149447,
+        "process_peak_rss_bytes": 199114752
+      },
+      "runs": [
+        {
+          "run": 1,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 3,
+          "detail": false,
+          "ocr_frames": 72,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 2.6791902501136065,
+          "frames_per_second": 26.873791436403952,
+          "ocr_frames_per_second": 26.873791436403952,
+          "process_peak_rss_bytes": 190775296,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "expected": {
+            "1": 12
+          },
+          "correct": {
+            "1": 7
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "source_bytes": 55935,
+          "result_bytes": 3972
+        },
+        {
+          "run": 2,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 3,
+          "detail": false,
+          "ocr_frames": 72,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 2.317457542056218,
+          "frames_per_second": 31.06853035853953,
+          "ocr_frames_per_second": 31.06853035853953,
+          "process_peak_rss_bytes": 201818112,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "expected": {
+            "1": 12
+          },
+          "correct": {
+            "1": 7
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "source_bytes": 55935,
+          "result_bytes": 3969
+        },
+        {
+          "run": 3,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 3,
+          "detail": false,
+          "ocr_frames": 72,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 2.423824416939169,
+          "frames_per_second": 29.705121995149447,
+          "ocr_frames_per_second": 29.705121995149447,
+          "process_peak_rss_bytes": 199114752,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "expected": {
+            "1": 12
+          },
+          "correct": {
+            "1": 7
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "source_bytes": 55935,
+          "result_bytes": 3971
+        }
+      ]
+    },
+    "v0.3-stress-4": {
+      "median": {
+        "seconds": 2.612361792009324,
+        "frames_per_second": 27.56126667455984,
+        "process_peak_rss_bytes": 213041152
+      },
+      "runs": [
+        {
+          "run": 1,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 4,
+          "detail": false,
+          "ocr_frames": 72,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 2.612361792009324,
+          "frames_per_second": 27.56126667455984,
+          "ocr_frames_per_second": 27.56126667455984,
+          "process_peak_rss_bytes": 213041152,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "expected": {
+            "1": 12
+          },
+          "correct": {
+            "1": 7
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "source_bytes": 55935,
+          "result_bytes": 3969
+        },
+        {
+          "run": 2,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 4,
+          "detail": false,
+          "ocr_frames": 72,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 6.3740744579117745,
+          "frames_per_second": 11.295757599855225,
+          "ocr_frames_per_second": 11.295757599855225,
+          "process_peak_rss_bytes": 216006656,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "expected": {
+            "1": 12
+          },
+          "correct": {
+            "1": 7
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "source_bytes": 55935,
+          "result_bytes": 3972
+        },
+        {
+          "run": 3,
+          "decoded": 72,
+          "analyzed": 72,
+          "missing_pts": 0,
+          "duration_ms": 1200,
+          "last_ms": 1183,
+          "video_stream": 0,
+          "timeline_origin": "0",
+          "engines": [
+            "vision"
+          ],
+          "workers": 4,
+          "detail": false,
+          "ocr_frames": 72,
+          "reused_frames": 0,
+          "skipped_frames": 0,
+          "undated_analyzed": 0,
+          "corrupt_frames": 0,
+          "seconds": 2.2922511668875813,
+          "frames_per_second": 31.410170508392238,
+          "ocr_frames_per_second": 31.410170508392238,
+          "process_peak_rss_bytes": 211156992,
+          "evidence_bytes": 687649,
+          "evidence_images": 7,
+          "expected": {
+            "1": 12
+          },
+          "correct": {
+            "1": 7
+          },
+          "missed": [
+            {
+              "text": "Z7KH-83XD",
+              "first_frame": 37,
+              "frames": 1,
+              "font_px": 14,
+              "contrast": "bajo",
+              "blur_px": 0,
+              "reason": "ocr"
+            },
+            {
+              "text": "Y6QN-73JK",
+              "first_frame": 49,
+              "frames": 1,
+              "font_px": 12,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "H8RV-54MX",
+              "first_frame": 55,
+              "frames": 1,
+              "font_px": 11,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "J5QX-26NP",
+              "first_frame": 61,
+              "frames": 1,
+              "font_px": 10,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            },
+            {
+              "text": "D4VK-97QH",
+              "first_frame": 67,
+              "frames": 1,
+              "font_px": 9,
+              "contrast": "bajo",
+              "blur_px": 1.2,
+              "reason": "ocr"
+            }
+          ],
+          "boundary_errors": [],
+          "unmatched": [],
+          "mode": "all",
+          "video": "stress-720p.mp4",
+          "source_bytes": 55935,
+          "result_bytes": 3972
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "automated_tests": {
+    "v0.2": 7,
+    "v0.3_with_paddle": 12
+  },
+  "automated_streaming": [
+    {
+      "video": "stress-720p.mp4",
+      "local": {
+        "seconds": 2.25,
+        "evidence_bytes": 687649,
+        "retained_source_bytes": 55935,
+        "decoded": 72,
+        "analyzed": 72,
+        "detections": 7
+      },
+      "streaming": {
+        "seconds": 2.35,
+        "evidence_bytes": 687649,
+        "retained_source_bytes": 0,
+        "decoded": 72,
+        "analyzed": 72,
+        "detections": 7
+      },
+      "correct": 7,
+      "expected": 12
+    },
+    {
+      "video": "flashes-1080p.mp4",
+      "local": {
+        "seconds": 10.324,
+        "evidence_bytes": 2692178,
+        "retained_source_bytes": 305113,
+        "decoded": 192,
+        "analyzed": 192,
+        "detections": 25
+      },
+      "streaming": {
+        "seconds": 10.268,
+        "evidence_bytes": 2692178,
+        "retained_source_bytes": 0,
+        "decoded": 192,
+        "analyzed": 192,
+        "detections": 25
+      },
+      "download": {
+        "seconds": 11.156,
+        "evidence_bytes": 2692178,
+        "retained_source_bytes": 305113,
+        "decoded": 192,
+        "analyzed": 192,
+        "detections": 25
+      },
+      "range_requests": 7
+    },
+    {
+      "video": "rotation.mp4",
+      "decoded": 28,
+      "detections": 5,
+      "first_pts": 19200,
+      "rotation": -180
+    }
+  ],
+  "long_https_streaming": {
+    "decoded": 3600,
+    "ocr_frames": 163,
+    "reused_frames": 3437,
+    "detections": 18,
+    "evidence_bytes": 812538,
+    "source_bytes": 0,
+    "ranges": 8,
+    "equal": true
+  },
+  "public_https_streaming": {
+    "source_bytes": 911797,
+    "retained_source_bytes_stream": 0,
+    "ranges": true,
+    "frames": 300,
+    "detections": 616,
+    "evidence_images": 300,
+    "equal": true
+  },
+  "original_frames": {
+    "original_rgb_stills_verified": 35
+  },
+  "chrome": {
+    "browser": "Google Chrome",
+    "version": "158.0.8127.38",
+    "streaming": true,
+    "download": true,
+    "evidence": true,
+    "review": true,
+    "JSON": true,
+    "CSV": true,
+    "clip": true,
+    "cancellation": true,
+    "legacy_v02": true,
+    "hybrid_upload": true,
+    "javascript_errors": 0
+  }
+}

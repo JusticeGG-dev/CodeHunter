@@ -1,0 +1,76 @@
+{
+  "decoded": 72,
+  "analyzed": 72,
+  "missing_pts": 0,
+  "duration_ms": 1200,
+  "last_ms": 1183,
+  "video_stream": 0,
+  "timeline_origin": "0",
+  "engine": "Apple Vision",
+  "mode": "all",
+  "video": "stress-720p.mp4",
+  "seconds": 2.402,
+  "frames_per_second": 29.98,
+  "max_rss_bytes": 164315136,
+  "evidence_bytes": 687649,
+  "evidence_images": 7,
+  "source_bytes": 55935,
+  "expected": {
+    "1": 12,
+    "2": 0,
+    "8": 0
+  },
+  "correct": {
+    "1": 7,
+    "2": 0,
+    "8": 0
+  },
+  "missed": [
+    {
+      "text": "Z7KH-83XD",
+      "first_frame": 37,
+      "frames": 1,
+      "font_px": 14,
+      "contrast": "bajo",
+      "blur_px": 0,
+      "reason": "ocr"
+    },
+    {
+      "text": "Y6QN-73JK",
+      "first_frame": 49,
+      "frames": 1,
+      "font_px": 12,
+      "contrast": "bajo",
+      "blur_px": 1.2,
+      "reason": "ocr"
+    },
+    {
+      "text": "H8RV-54MX",
+      "first_frame": 55,
+      "frames": 1,
+      "font_px": 11,
+      "contrast": "bajo",
+      "blur_px": 1.2,
+      "reason": "ocr"
+    },
+    {
+      "text": "J5QX-26NP",
+      "first_frame": 61,
+      "frames": 1,
+      "font_px": 10,
+      "contrast": "bajo",
+      "blur_px": 1.2,
+      "reason": "ocr"
+    },
+    {
+      "text": "D4VK-97QH",
+      "first_frame": 67,
+      "frames": 1,
+      "font_px": 9,
+      "contrast": "bajo",
+      "blur_px": 1.2,
+      "reason": "ocr"
+    }
+  ],
+  "unmatched": []
+}

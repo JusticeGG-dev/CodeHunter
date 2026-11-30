@@ -1,0 +1,1047 @@
+{
+  "same_detections_and_original_png_hashes_with_reuse": true,
+  "variants": {
+    "static-strict": {
+      "decoded": 3600,
+      "analyzed": 3600,
+      "missing_pts": 0,
+      "duration_ms": 360000,
+      "last_ms": 359900,
+      "video_stream": 0,
+      "timeline_origin": "0",
+      "engines": [
+        "vision"
+      ],
+      "workers": 2,
+      "detail": false,
+      "ocr_frames": 3600,
+      "reused_frames": 0,
+      "skipped_frames": 0,
+      "undated_analyzed": 0,
+      "corrupt_frames": 0,
+      "seconds": 221.74687383300625,
+      "frames_per_second": 16.234727181367607,
+      "ocr_frames_per_second": 16.234727181367607,
+      "process_peak_rss_bytes": 163201024,
+      "evidence_bytes": 812538,
+      "evidence_images": 18,
+      "expected": {
+        "1": 8,
+        "3": 8,
+        "10": 8
+      },
+      "correct": {
+        "1": 5,
+        "3": 4,
+        "10": 5
+      },
+      "missed": [
+        {
+          "text": "VX4P-67HT",
+          "first_frame": 221,
+          "frames": 3,
+          "font_px": 18,
+          "contrast": "bajo",
+          "blur_px": 0.7,
+          "reason": "ocr"
+        },
+        {
+          "text": "W8DK-32JX",
+          "first_frame": 372,
+          "frames": 10,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0,
+          "reason": "ocr"
+        },
+        {
+          "text": "G5KX-46TP",
+          "first_frame": 513,
+          "frames": 1,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "V3JT-28MP",
+          "first_frame": 1093,
+          "frames": 3,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "D4VK-97QH",
+          "first_frame": 1673,
+          "frames": 10,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "T6QD-57JM",
+          "first_frame": 2253,
+          "frames": 1,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "Z3TX-75QH",
+          "first_frame": 2692,
+          "frames": 1,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0,
+          "reason": "ocr"
+        },
+        {
+          "text": "K4JP-97XV",
+          "first_frame": 2833,
+          "frames": 3,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "J7NW-28XP",
+          "first_frame": 3272,
+          "frames": 3,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0.7,
+          "reason": "ocr"
+        },
+        {
+          "text": "D8QV-39KH",
+          "first_frame": 3413,
+          "frames": 10,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        }
+      ],
+      "boundary_errors": [],
+      "unmatched": [
+        {
+          "id": 8,
+          "text": "D4VK-97Q8",
+          "samples": 10,
+          "first_timestamp_ms": 167300,
+          "first_pts": 1713152,
+          "first_time_base": "1/10240",
+          "first_frame": 1673,
+          "last_timestamp_ms": 168200,
+          "last_pts": 1722368,
+          "last_time_base": "1/10240",
+          "last_frame": 1682,
+          "confidence": 1.0,
+          "ocr_line": "D4VK-97Q8",
+          "image": "1673.png",
+          "timestamp_ms": 167300,
+          "pts": 1713152,
+          "time_base": "1/10240",
+          "frame": 1673
+        },
+        {
+          "id": 14,
+          "text": "Z3TX-75OH",
+          "samples": 1,
+          "first_timestamp_ms": 269200,
+          "first_pts": 2756608,
+          "first_time_base": "1/10240",
+          "first_frame": 2692,
+          "last_timestamp_ms": 269200,
+          "last_pts": 2756608,
+          "last_time_base": "1/10240",
+          "last_frame": 2692,
+          "confidence": 1.0,
+          "ocr_line": "Z3TX-75OH",
+          "image": "2692.png",
+          "timestamp_ms": 269200,
+          "pts": 2756608,
+          "time_base": "1/10240",
+          "frame": 2692
+        },
+        {
+          "id": 15,
+          "text": "KAJP-97KV",
+          "samples": 3,
+          "first_timestamp_ms": 283300,
+          "first_pts": 2900992,
+          "first_time_base": "1/10240",
+          "first_frame": 2833,
+          "last_timestamp_ms": 283500,
+          "last_pts": 2903040,
+          "last_time_base": "1/10240",
+          "last_frame": 2835,
+          "confidence": 1.0,
+          "ocr_line": "KAJP-97KV",
+          "image": "2833.png",
+          "timestamp_ms": 283300,
+          "pts": 2900992,
+          "time_base": "1/10240",
+          "frame": 2833
+        },
+        {
+          "id": 18,
+          "text": "DEQV-39KH",
+          "samples": 9,
+          "first_timestamp_ms": 341400,
+          "first_pts": 3495936,
+          "first_time_base": "1/10240",
+          "first_frame": 3414,
+          "last_timestamp_ms": 342200,
+          "last_pts": 3504128,
+          "last_time_base": "1/10240",
+          "last_frame": 3422,
+          "confidence": 1.0,
+          "ocr_line": "DEQV-39KH",
+          "image": "3414.png",
+          "timestamp_ms": 341400,
+          "pts": 3495936,
+          "time_base": "1/10240",
+          "frame": 3414
+        }
+      ],
+      "mode": "all",
+      "video": "long-static.mp4",
+      "source_bytes": 361909,
+      "result_bytes": 9751
+    },
+    "static-reuse": {
+      "decoded": 3600,
+      "analyzed": 3600,
+      "missing_pts": 0,
+      "duration_ms": 360000,
+      "last_ms": 359900,
+      "video_stream": 0,
+      "timeline_origin": "0",
+      "engines": [
+        "vision"
+      ],
+      "workers": 2,
+      "detail": false,
+      "ocr_frames": 163,
+      "reused_frames": 3437,
+      "skipped_frames": 0,
+      "undated_analyzed": 0,
+      "corrupt_frames": 0,
+      "seconds": 17.374403374968097,
+      "frames_per_second": 207.20135951181175,
+      "ocr_frames_per_second": 9.381617111229254,
+      "process_peak_rss_bytes": 160546816,
+      "evidence_bytes": 812538,
+      "evidence_images": 18,
+      "expected": {
+        "1": 8,
+        "3": 8,
+        "10": 8
+      },
+      "correct": {
+        "1": 5,
+        "3": 4,
+        "10": 5
+      },
+      "missed": [
+        {
+          "text": "VX4P-67HT",
+          "first_frame": 221,
+          "frames": 3,
+          "font_px": 18,
+          "contrast": "bajo",
+          "blur_px": 0.7,
+          "reason": "ocr"
+        },
+        {
+          "text": "W8DK-32JX",
+          "first_frame": 372,
+          "frames": 10,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0,
+          "reason": "ocr"
+        },
+        {
+          "text": "G5KX-46TP",
+          "first_frame": 513,
+          "frames": 1,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "V3JT-28MP",
+          "first_frame": 1093,
+          "frames": 3,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "D4VK-97QH",
+          "first_frame": 1673,
+          "frames": 10,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "T6QD-57JM",
+          "first_frame": 2253,
+          "frames": 1,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "Z3TX-75QH",
+          "first_frame": 2692,
+          "frames": 1,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0,
+          "reason": "ocr"
+        },
+        {
+          "text": "K4JP-97XV",
+          "first_frame": 2833,
+          "frames": 3,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "J7NW-28XP",
+          "first_frame": 3272,
+          "frames": 3,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0.7,
+          "reason": "ocr"
+        },
+        {
+          "text": "D8QV-39KH",
+          "first_frame": 3413,
+          "frames": 10,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        }
+      ],
+      "boundary_errors": [],
+      "unmatched": [
+        {
+          "id": 8,
+          "text": "D4VK-97Q8",
+          "samples": 10,
+          "first_timestamp_ms": 167300,
+          "first_pts": 1713152,
+          "first_time_base": "1/10240",
+          "first_frame": 1673,
+          "last_timestamp_ms": 168200,
+          "last_pts": 1722368,
+          "last_time_base": "1/10240",
+          "last_frame": 1682,
+          "confidence": 1.0,
+          "ocr_line": "D4VK-97Q8",
+          "image": "1673.png",
+          "timestamp_ms": 167300,
+          "pts": 1713152,
+          "time_base": "1/10240",
+          "frame": 1673
+        },
+        {
+          "id": 14,
+          "text": "Z3TX-75OH",
+          "samples": 1,
+          "first_timestamp_ms": 269200,
+          "first_pts": 2756608,
+          "first_time_base": "1/10240",
+          "first_frame": 2692,
+          "last_timestamp_ms": 269200,
+          "last_pts": 2756608,
+          "last_time_base": "1/10240",
+          "last_frame": 2692,
+          "confidence": 1.0,
+          "ocr_line": "Z3TX-75OH",
+          "image": "2692.png",
+          "timestamp_ms": 269200,
+          "pts": 2756608,
+          "time_base": "1/10240",
+          "frame": 2692
+        },
+        {
+          "id": 15,
+          "text": "KAJP-97KV",
+          "samples": 3,
+          "first_timestamp_ms": 283300,
+          "first_pts": 2900992,
+          "first_time_base": "1/10240",
+          "first_frame": 2833,
+          "last_timestamp_ms": 283500,
+          "last_pts": 2903040,
+          "last_time_base": "1/10240",
+          "last_frame": 2835,
+          "confidence": 1.0,
+          "ocr_line": "KAJP-97KV",
+          "image": "2833.png",
+          "timestamp_ms": 283300,
+          "pts": 2900992,
+          "time_base": "1/10240",
+          "frame": 2833
+        },
+        {
+          "id": 18,
+          "text": "DEQV-39KH",
+          "samples": 9,
+          "first_timestamp_ms": 341400,
+          "first_pts": 3495936,
+          "first_time_base": "1/10240",
+          "first_frame": 3414,
+          "last_timestamp_ms": 342200,
+          "last_pts": 3504128,
+          "last_time_base": "1/10240",
+          "last_frame": 3422,
+          "confidence": 1.0,
+          "ocr_line": "DEQV-39KH",
+          "image": "3414.png",
+          "timestamp_ms": 341400,
+          "pts": 3495936,
+          "time_base": "1/10240",
+          "frame": 3414
+        }
+      ],
+      "mode": "all",
+      "video": "long-static.mp4",
+      "source_bytes": 361909,
+      "result_bytes": 9752
+    },
+    "motion-strict": {
+      "decoded": 3600,
+      "analyzed": 3600,
+      "missing_pts": 0,
+      "duration_ms": 300000,
+      "last_ms": 299917,
+      "video_stream": 0,
+      "timeline_origin": "0",
+      "engines": [
+        "vision"
+      ],
+      "workers": 2,
+      "detail": false,
+      "ocr_frames": 3600,
+      "reused_frames": 0,
+      "skipped_frames": 0,
+      "undated_analyzed": 0,
+      "corrupt_frames": 0,
+      "seconds": 231.94882175000384,
+      "frames_per_second": 15.520665174493132,
+      "ocr_frames_per_second": 15.520665174493132,
+      "process_peak_rss_bytes": 159465472,
+      "evidence_bytes": 999116,
+      "evidence_images": 20,
+      "expected": {
+        "1": 8,
+        "3": 8,
+        "12": 8
+      },
+      "correct": {
+        "1": 6,
+        "3": 5,
+        "12": 5
+      },
+      "missed": [
+        {
+          "text": "VX4P-67HT",
+          "first_frame": 241,
+          "frames": 3,
+          "font_px": 18,
+          "contrast": "bajo",
+          "blur_px": 0.7,
+          "reason": "ocr"
+        },
+        {
+          "text": "W8DK-32JX",
+          "first_frame": 386,
+          "frames": 12,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0,
+          "reason": "ocr"
+        },
+        {
+          "text": "G5KX-46TP",
+          "first_frame": 531,
+          "frames": 1,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "V3JT-28MP",
+          "first_frame": 1107,
+          "frames": 3,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "D4VK-97QH",
+          "first_frame": 1683,
+          "frames": 12,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "T6QD-57JM",
+          "first_frame": 2259,
+          "frames": 1,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "K4JP-97XV",
+          "first_frame": 2835,
+          "frames": 3,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "D8QV-39KH",
+          "first_frame": 3411,
+          "frames": 12,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        }
+      ],
+      "boundary_errors": [],
+      "unmatched": [
+        {
+          "id": 8,
+          "text": "D4VK-97Q8",
+          "samples": 1,
+          "first_timestamp_ms": 141083,
+          "first_pts": 1733632,
+          "first_time_base": "1/12288",
+          "first_frame": 1693,
+          "last_timestamp_ms": 141083,
+          "last_pts": 1733632,
+          "last_time_base": "1/12288",
+          "last_frame": 1693,
+          "confidence": 1.0,
+          "ocr_line": "D4VK-97Q8",
+          "image": "1693.png",
+          "timestamp_ms": 141083,
+          "pts": 1733632,
+          "time_base": "1/12288",
+          "frame": 1693
+        },
+        {
+          "id": 9,
+          "text": "D4VK-9708",
+          "samples": 1,
+          "first_timestamp_ms": 141167,
+          "first_pts": 1734656,
+          "first_time_base": "1/12288",
+          "first_frame": 1694,
+          "last_timestamp_ms": 141167,
+          "last_pts": 1734656,
+          "last_time_base": "1/12288",
+          "last_frame": 1694,
+          "confidence": 1.0,
+          "ocr_line": "D4VK-9708",
+          "image": "1694.png",
+          "timestamp_ms": 141167,
+          "pts": 1734656,
+          "time_base": "1/12288",
+          "frame": 1694
+        },
+        {
+          "id": 16,
+          "text": "KATP-STEV",
+          "samples": 3,
+          "first_timestamp_ms": 236250,
+          "first_pts": 2903040,
+          "first_time_base": "1/12288",
+          "first_frame": 2835,
+          "last_timestamp_ms": 236417,
+          "last_pts": 2905088,
+          "last_time_base": "1/12288",
+          "last_frame": 2837,
+          "confidence": 1.0,
+          "ocr_line": "KATP-STEV",
+          "image": "2835.png",
+          "timestamp_ms": 236250,
+          "pts": 2903040,
+          "time_base": "1/12288",
+          "frame": 2835
+        },
+        {
+          "id": 20,
+          "text": "DROV-3SKE",
+          "samples": 12,
+          "first_timestamp_ms": 284250,
+          "first_pts": 3492864,
+          "first_time_base": "1/12288",
+          "first_frame": 3411,
+          "last_timestamp_ms": 285167,
+          "last_pts": 3504128,
+          "last_time_base": "1/12288",
+          "last_frame": 3422,
+          "confidence": 1.0,
+          "ocr_line": "DROV-3SKE",
+          "image": "3411.png",
+          "timestamp_ms": 284250,
+          "pts": 3492864,
+          "time_base": "1/12288",
+          "frame": 3411
+        }
+      ],
+      "mode": "all",
+      "video": "long-motion.mp4",
+      "source_bytes": 703923,
+      "result_bytes": 10773
+    },
+    "motion-sampled": {
+      "decoded": 3600,
+      "analyzed": 600,
+      "missing_pts": 0,
+      "duration_ms": 300000,
+      "last_ms": 299500,
+      "video_stream": 0,
+      "timeline_origin": "0",
+      "engines": [
+        "vision"
+      ],
+      "workers": 2,
+      "detail": false,
+      "ocr_frames": 600,
+      "reused_frames": 0,
+      "skipped_frames": 3000,
+      "undated_analyzed": 0,
+      "corrupt_frames": 0,
+      "seconds": 35.72865862492472,
+      "frames_per_second": 16.79324170265472,
+      "ocr_frames_per_second": 16.79324170265472,
+      "process_peak_rss_bytes": 144719872,
+      "evidence_bytes": 519115,
+      "evidence_images": 10,
+      "expected": {
+        "1": 8,
+        "3": 8,
+        "12": 8
+      },
+      "correct": {
+        "1": 2,
+        "3": 2,
+        "12": 5
+      },
+      "missed": [
+        {
+          "text": "VX4P-67HT",
+          "first_frame": 241,
+          "frames": 3,
+          "font_px": 18,
+          "contrast": "bajo",
+          "blur_px": 0.7,
+          "reason": "sampling"
+        },
+        {
+          "text": "W8DK-32JX",
+          "first_frame": 386,
+          "frames": 12,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0,
+          "reason": "ocr"
+        },
+        {
+          "text": "G5KX-46TP",
+          "first_frame": 531,
+          "frames": 1,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "sampling"
+        },
+        {
+          "text": "Z7KH-83XD",
+          "first_frame": 962,
+          "frames": 1,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0,
+          "reason": "sampling"
+        },
+        {
+          "text": "V3JT-28MP",
+          "first_frame": 1107,
+          "frames": 3,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "sampling"
+        },
+        {
+          "text": "H8RV-54MX",
+          "first_frame": 1393,
+          "frames": 1,
+          "font_px": 18,
+          "contrast": "bajo",
+          "blur_px": 0,
+          "reason": "sampling"
+        },
+        {
+          "text": "J5QX-26NP",
+          "first_frame": 1538,
+          "frames": 3,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0.7,
+          "reason": "sampling"
+        },
+        {
+          "text": "D4VK-97QH",
+          "first_frame": 1683,
+          "frames": 12,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "P8WX-65TK",
+          "first_frame": 1969,
+          "frames": 3,
+          "font_px": 18,
+          "contrast": "bajo",
+          "blur_px": 0.7,
+          "reason": "sampling"
+        },
+        {
+          "text": "T6QD-57JM",
+          "first_frame": 2259,
+          "frames": 1,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "sampling"
+        },
+        {
+          "text": "Z3TX-75QH",
+          "first_frame": 2690,
+          "frames": 1,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0,
+          "reason": "sampling"
+        },
+        {
+          "text": "K4JP-97XV",
+          "first_frame": 2835,
+          "frames": 3,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "sampling"
+        },
+        {
+          "text": "H6DM-54RK",
+          "first_frame": 3121,
+          "frames": 1,
+          "font_px": 18,
+          "contrast": "bajo",
+          "blur_px": 0,
+          "reason": "sampling"
+        },
+        {
+          "text": "J7NW-28XP",
+          "first_frame": 3266,
+          "frames": 3,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0.7,
+          "reason": "sampling"
+        },
+        {
+          "text": "D8QV-39KH",
+          "first_frame": 3411,
+          "frames": 12,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        }
+      ],
+      "boundary_errors": [],
+      "unmatched": [
+        {
+          "id": 10,
+          "text": "DROV-3SKE",
+          "samples": 2,
+          "first_timestamp_ms": 284500,
+          "first_pts": 3495936,
+          "first_time_base": "1/12288",
+          "first_frame": 3414,
+          "last_timestamp_ms": 285000,
+          "last_pts": 3502080,
+          "last_time_base": "1/12288",
+          "last_frame": 3420,
+          "confidence": 1.0,
+          "ocr_line": "DROV-3SKE",
+          "image": "3414.png",
+          "timestamp_ms": 284500,
+          "pts": 3495936,
+          "time_base": "1/12288",
+          "frame": 3414
+        }
+      ],
+      "mode": "2",
+      "video": "long-motion.mp4",
+      "source_bytes": 703923,
+      "result_bytes": 5665
+    },
+    "motion-detail": {
+      "decoded": 3600,
+      "analyzed": 600,
+      "missing_pts": 0,
+      "duration_ms": 300000,
+      "last_ms": 299500,
+      "video_stream": 0,
+      "timeline_origin": "0",
+      "engines": [
+        "vision"
+      ],
+      "workers": 2,
+      "detail": true,
+      "ocr_frames": 600,
+      "reused_frames": 0,
+      "skipped_frames": 3000,
+      "undated_analyzed": 0,
+      "corrupt_frames": 0,
+      "seconds": 184.84093337506056,
+      "frames_per_second": 3.246034247092556,
+      "ocr_frames_per_second": 3.246034247092556,
+      "process_peak_rss_bytes": 156696576,
+      "evidence_bytes": 519115,
+      "evidence_images": 10,
+      "expected": {
+        "1": 8,
+        "3": 8,
+        "12": 8
+      },
+      "correct": {
+        "1": 2,
+        "3": 2,
+        "12": 5
+      },
+      "missed": [
+        {
+          "text": "VX4P-67HT",
+          "first_frame": 241,
+          "frames": 3,
+          "font_px": 18,
+          "contrast": "bajo",
+          "blur_px": 0.7,
+          "reason": "sampling"
+        },
+        {
+          "text": "W8DK-32JX",
+          "first_frame": 386,
+          "frames": 12,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0,
+          "reason": "ocr"
+        },
+        {
+          "text": "G5KX-46TP",
+          "first_frame": 531,
+          "frames": 1,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "sampling"
+        },
+        {
+          "text": "Z7KH-83XD",
+          "first_frame": 962,
+          "frames": 1,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0,
+          "reason": "sampling"
+        },
+        {
+          "text": "V3JT-28MP",
+          "first_frame": 1107,
+          "frames": 3,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "sampling"
+        },
+        {
+          "text": "H8RV-54MX",
+          "first_frame": 1393,
+          "frames": 1,
+          "font_px": 18,
+          "contrast": "bajo",
+          "blur_px": 0,
+          "reason": "sampling"
+        },
+        {
+          "text": "J5QX-26NP",
+          "first_frame": 1538,
+          "frames": 3,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0.7,
+          "reason": "sampling"
+        },
+        {
+          "text": "D4VK-97QH",
+          "first_frame": 1683,
+          "frames": 12,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        },
+        {
+          "text": "P8WX-65TK",
+          "first_frame": 1969,
+          "frames": 3,
+          "font_px": 18,
+          "contrast": "bajo",
+          "blur_px": 0.7,
+          "reason": "sampling"
+        },
+        {
+          "text": "T6QD-57JM",
+          "first_frame": 2259,
+          "frames": 1,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "sampling"
+        },
+        {
+          "text": "Z3TX-75QH",
+          "first_frame": 2690,
+          "frames": 1,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0,
+          "reason": "sampling"
+        },
+        {
+          "text": "K4JP-97XV",
+          "first_frame": 2835,
+          "frames": 3,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "sampling"
+        },
+        {
+          "text": "H6DM-54RK",
+          "first_frame": 3121,
+          "frames": 1,
+          "font_px": 18,
+          "contrast": "bajo",
+          "blur_px": 0,
+          "reason": "sampling"
+        },
+        {
+          "text": "J7NW-28XP",
+          "first_frame": 3266,
+          "frames": 3,
+          "font_px": 14,
+          "contrast": "bajo",
+          "blur_px": 0.7,
+          "reason": "sampling"
+        },
+        {
+          "text": "D8QV-39KH",
+          "first_frame": 3411,
+          "frames": 12,
+          "font_px": 12,
+          "contrast": "bajo",
+          "blur_px": 1.2,
+          "reason": "ocr"
+        }
+      ],
+      "boundary_errors": [],
+      "unmatched": [
+        {
+          "id": 3,
+          "text": "19HZ-57JD",
+          "samples": 1,
+          "first_timestamp_ms": 56000,
+          "first_pts": 688128,
+          "first_time_base": "1/12288",
+          "first_frame": 672,
+          "last_timestamp_ms": 56000,
+          "last_pts": 688128,
+          "last_time_base": "1/12288",
+          "last_frame": 672,
+          "confidence": 1.0,
+          "ocr_line": "19HZ-57JD",
+          "image": "672.png",
+          "timestamp_ms": 56000,
+          "pts": 688128,
+          "time_base": "1/12288",
+          "frame": 672
+        },
+        {
+          "id": 11,
+          "text": "DROV-3SKE",
+          "samples": 2,
+          "first_timestamp_ms": 284500,
+          "first_pts": 3495936,
+          "first_time_base": "1/12288",
+          "first_frame": 3414,
+          "last_timestamp_ms": 285000,
+          "last_pts": 3502080,
+          "last_time_base": "1/12288",
+          "last_frame": 3420,
+          "confidence": 1.0,
+          "ocr_line": "DROV-3SKE",
+          "image": "3414.png",
+          "timestamp_ms": 284500,
+          "pts": 3495936,
+          "time_base": "1/12288",
+          "frame": 3414
+        }
+      ],
+      "mode": "2",
+      "video": "long-motion.mp4",
+      "source_bytes": 703923,
+      "result_bytes": 6166
+    }
+  }
+}

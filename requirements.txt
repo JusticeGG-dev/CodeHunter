@@ -1,0 +1,8 @@
+av==19.0.2
+Pillow==13.0.0
+pyobjc-core==13.1 ; sys_platform == "darwin"
+pyobjc-framework-Cocoa==13.1 ; sys_platform == "darwin"
+pyobjc-framework-CoreML==13.1 ; sys_platform == "darwin"
+pyobjc-framework-Quartz==13.1 ; sys_platform == "darwin"
+pyobjc-framework-Vision==13.1 ; sys_platform == "darwin"
+yt-dlp==2026.11.23

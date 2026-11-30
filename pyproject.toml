@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bythron-codehunter"
+description = "Modular audiovisual perception engine for Python and a video text analysis Alpha"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dynamic = ["version", "dependencies", "optional-dependencies"]
+
+[tool.setuptools.dynamic]
+version = {attr = "codehunter.__version__"}
+dependencies = {file = ["requirements.txt"]}
+optional-dependencies.paddle = {file = ["requirements-paddle.txt"]}
+
+[tool.setuptools.packages.find]
+include = ["codehunter"]
+
+[tool.setuptools.package-data]
+codehunter = ["index.html", "style.css", "ui.js"]
+
+[project.urls]
+Repository = "https://github.com/JusticeGG-dev/CodeHunter"
+Issues = "https://github.com/JusticeGG-dev/CodeHunter/issues"

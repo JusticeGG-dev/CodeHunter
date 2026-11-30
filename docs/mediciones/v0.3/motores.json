@@ -1,0 +1,381 @@
+{
+  "detail": {
+    "decoded": 72,
+    "analyzed": 72,
+    "missing_pts": 0,
+    "duration_ms": 1200,
+    "last_ms": 1183,
+    "video_stream": 0,
+    "timeline_origin": "0",
+    "engines": [
+      "vision"
+    ],
+    "workers": 2,
+    "detail": true,
+    "ocr_frames": 72,
+    "reused_frames": 0,
+    "skipped_frames": 0,
+    "undated_analyzed": 0,
+    "corrupt_frames": 0,
+    "seconds": 17.729846416972578,
+    "frames_per_second": 4.060948882843973,
+    "ocr_frames_per_second": 4.060948882843973,
+    "process_peak_rss_bytes": 194985984,
+    "evidence_bytes": 793236,
+    "evidence_images": 8,
+    "expected": {
+      "1": 12
+    },
+    "correct": {
+      "1": 8
+    },
+    "missed": [
+      {
+        "text": "Y6QN-73JK",
+        "first_frame": 49,
+        "frames": 1,
+        "font_px": 12,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      },
+      {
+        "text": "H8RV-54MX",
+        "first_frame": 55,
+        "frames": 1,
+        "font_px": 11,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      },
+      {
+        "text": "J5QX-26NP",
+        "first_frame": 61,
+        "frames": 1,
+        "font_px": 10,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      },
+      {
+        "text": "D4VK-97QH",
+        "first_frame": 67,
+        "frames": 1,
+        "font_px": 9,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      }
+    ],
+    "boundary_errors": [],
+    "unmatched": [],
+    "mode": "all",
+    "video": "stress-720p.mp4",
+    "source_bytes": 55935,
+    "result_bytes": 4453
+  },
+  "paddle": {
+    "decoded": 72,
+    "analyzed": 72,
+    "missing_pts": 0,
+    "duration_ms": 1200,
+    "last_ms": 1183,
+    "video_stream": 0,
+    "timeline_origin": "0",
+    "engines": [
+      "paddle"
+    ],
+    "workers": 1,
+    "detail": false,
+    "ocr_frames": 72,
+    "reused_frames": 0,
+    "skipped_frames": 0,
+    "undated_analyzed": 0,
+    "corrupt_frames": 0,
+    "seconds": 43.37246495904401,
+    "frames_per_second": 1.660039383696282,
+    "ocr_frames_per_second": 1.660039383696282,
+    "process_peak_rss_bytes": 914423808,
+    "evidence_bytes": 898252,
+    "evidence_images": 9,
+    "expected": {
+      "1": 12
+    },
+    "correct": {
+      "1": 8
+    },
+    "missed": [
+      {
+        "text": "Y6QN-73JK",
+        "first_frame": 49,
+        "frames": 1,
+        "font_px": 12,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      },
+      {
+        "text": "H8RV-54MX",
+        "first_frame": 55,
+        "frames": 1,
+        "font_px": 11,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      },
+      {
+        "text": "J5QX-26NP",
+        "first_frame": 61,
+        "frames": 1,
+        "font_px": 10,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      },
+      {
+        "text": "D4VK-97QH",
+        "first_frame": 67,
+        "frames": 1,
+        "font_px": 9,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      }
+    ],
+    "boundary_errors": [],
+    "unmatched": [
+      {
+        "id": 9,
+        "text": "1804-7378",
+        "samples": 1,
+        "first_timestamp_ms": 817,
+        "first_pts": 12544,
+        "first_time_base": "1/15360",
+        "first_frame": 49,
+        "last_timestamp_ms": 817,
+        "last_pts": 12544,
+        "last_time_base": "1/15360",
+        "last_frame": 49,
+        "confidence": 0.6451656818389893,
+        "ocr_line": "1804-7378",
+        "image": "49.png",
+        "timestamp_ms": 817,
+        "pts": 12544,
+        "time_base": "1/15360",
+        "frame": 49
+      }
+    ],
+    "mode": "all",
+    "video": "stress-720p.mp4",
+    "source_bytes": 55935,
+    "result_bytes": 5074
+  },
+  "hybrid": {
+    "decoded": 72,
+    "analyzed": 72,
+    "missing_pts": 0,
+    "duration_ms": 1200,
+    "last_ms": 1183,
+    "video_stream": 0,
+    "timeline_origin": "0",
+    "engines": [
+      "vision",
+      "paddle"
+    ],
+    "workers": 1,
+    "detail": false,
+    "ocr_frames": 72,
+    "reused_frames": 0,
+    "skipped_frames": 0,
+    "undated_analyzed": 0,
+    "corrupt_frames": 0,
+    "seconds": 54.79599229199812,
+    "frames_per_second": 1.3139647077896641,
+    "ocr_frames_per_second": 1.3139647077896641,
+    "process_peak_rss_bytes": 965148672,
+    "evidence_bytes": 898252,
+    "evidence_images": 9,
+    "expected": {
+      "1": 12
+    },
+    "correct": {
+      "1": 8
+    },
+    "missed": [
+      {
+        "text": "Y6QN-73JK",
+        "first_frame": 49,
+        "frames": 1,
+        "font_px": 12,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      },
+      {
+        "text": "H8RV-54MX",
+        "first_frame": 55,
+        "frames": 1,
+        "font_px": 11,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      },
+      {
+        "text": "J5QX-26NP",
+        "first_frame": 61,
+        "frames": 1,
+        "font_px": 10,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      },
+      {
+        "text": "D4VK-97QH",
+        "first_frame": 67,
+        "frames": 1,
+        "font_px": 9,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      }
+    ],
+    "boundary_errors": [],
+    "unmatched": [
+      {
+        "id": 9,
+        "text": "1804-7378",
+        "samples": 1,
+        "first_timestamp_ms": 817,
+        "first_pts": 12544,
+        "first_time_base": "1/15360",
+        "first_frame": 49,
+        "last_timestamp_ms": 817,
+        "last_pts": 12544,
+        "last_time_base": "1/15360",
+        "last_frame": 49,
+        "confidence": 0.6451656818389893,
+        "ocr_line": "1804-7378",
+        "image": "49.png",
+        "timestamp_ms": 817,
+        "pts": 12544,
+        "time_base": "1/15360",
+        "frame": 49,
+        "ocr_sources": [
+          {
+            "engine": "paddle",
+            "confidence": 0.6451656818389893,
+            "line": "1804-7378"
+          }
+        ]
+      }
+    ],
+    "mode": "all",
+    "video": "stress-720p.mp4",
+    "source_bytes": 55935,
+    "result_bytes": 7158
+  },
+  "hybrid-detail": {
+    "decoded": 72,
+    "analyzed": 72,
+    "missing_pts": 0,
+    "duration_ms": 1200,
+    "last_ms": 1183,
+    "video_stream": 0,
+    "timeline_origin": "0",
+    "engines": [
+      "vision",
+      "paddle"
+    ],
+    "workers": 1,
+    "detail": true,
+    "ocr_frames": 72,
+    "reused_frames": 0,
+    "skipped_frames": 0,
+    "undated_analyzed": 0,
+    "corrupt_frames": 0,
+    "seconds": 65.40433520800434,
+    "frames_per_second": 1.1008444588729414,
+    "ocr_frames_per_second": 1.1008444588729414,
+    "process_peak_rss_bytes": 964558848,
+    "evidence_bytes": 898252,
+    "evidence_images": 9,
+    "expected": {
+      "1": 12
+    },
+    "correct": {
+      "1": 8
+    },
+    "missed": [
+      {
+        "text": "Y6QN-73JK",
+        "first_frame": 49,
+        "frames": 1,
+        "font_px": 12,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      },
+      {
+        "text": "H8RV-54MX",
+        "first_frame": 55,
+        "frames": 1,
+        "font_px": 11,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      },
+      {
+        "text": "J5QX-26NP",
+        "first_frame": 61,
+        "frames": 1,
+        "font_px": 10,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      },
+      {
+        "text": "D4VK-97QH",
+        "first_frame": 67,
+        "frames": 1,
+        "font_px": 9,
+        "contrast": "bajo",
+        "blur_px": 1.2,
+        "reason": "ocr"
+      }
+    ],
+    "boundary_errors": [],
+    "unmatched": [
+      {
+        "id": 9,
+        "text": "1804-7378",
+        "samples": 1,
+        "first_timestamp_ms": 817,
+        "first_pts": 12544,
+        "first_time_base": "1/15360",
+        "first_frame": 49,
+        "last_timestamp_ms": 817,
+        "last_pts": 12544,
+        "last_time_base": "1/15360",
+        "last_frame": 49,
+        "confidence": 0.6451656818389893,
+        "ocr_line": "1804-7378",
+        "image": "49.png",
+        "timestamp_ms": 817,
+        "pts": 12544,
+        "time_base": "1/15360",
+        "frame": 49,
+        "ocr_sources": [
+          {
+            "engine": "paddle",
+            "confidence": 0.6451656818389893,
+            "line": "1804-7378"
+          }
+        ]
+      }
+    ],
+    "mode": "all",
+    "video": "stress-720p.mp4",
+    "source_bytes": 55935,
+    "result_bytes": 7253
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "decoded": 192,
+  "analyzed": 13,
+  "missing_pts": 0,
+  "duration_ms": 6400,
+  "last_ms": 6367,
+  "video_stream": 0,
+  "timeline_origin": "0",
+  "engine": "Apple Vision",
+  "mode": "2",
+  "video": "flashes-1080p.mp4",
+  "seconds": 1.023,
+  "frames_per_second": 12.71,
+  "max_rss_bytes": 200916992,
+  "evidence_bytes": 1188025,
+  "evidence_images": 11,
+  "source_bytes": 305113,
+  "expected": {
+    "1": 13,
+    "2": 6,
+    "8": 6
+  },
+  "correct": {
+    "1": 6,
+    "2": 1,
+    "8": 4
+  },
+  "missed": [
+    {
+      "text": "VX4P-67HT",
+      "first_frame": 7,
+      "frames": 1,
+      "reason": "sampling"
+    },
+    {
+      "text": "G5KX-46TP",
+      "first_frame": 23,
+      "frames": 1,
+      "reason": "sampling"
+    },
+    {
+      "text": "X4KR-62ZP",
+      "first_frame": 38,
+      "frames": 1,
+      "reason": "sampling"
+    },
+    {
+      "text": "V3JT-28MP",
+      "first_frame": 52,
+      "frames": 1,
+      "reason": "sampling"
+    },
+    {
+      "text": "H8RV-54MX",
+      "first_frame": 68,
+      "frames": 1,
+      "reason": "sampling"
+    },
+    {
+      "text": "D4VK-97QH",
+      "first_frame": 82,
+      "frames": 1,
+      "reason": "sampling"
+    },
+    {
+      "text": "P8WX-65TK",
+      "first_frame": 96,
+      "frames": 2,
+      "reason": "sampling"
+    },
+    {
+      "text": "Q5VN-82YH",
+      "first_frame": 102,
+      "frames": 2,
+      "reason": "sampling"
+    },
+    {
+      "text": "T6QD-57JM",
+      "first_frame": 109,
+      "frames": 2,
+      "reason": "sampling"
+    },
+    {
+      "text": "X9HZ-47RP",
+      "first_frame": 116,
+      "frames": 2,
+      "reason": "sampling"
+    },
+    {
+      "text": "V2KT-63MH",
+      "first_frame": 123,
+      "frames": 2,
+      "reason": "sampling"
+    },
+    {
+      "text": "K4JP-97XV",
+      "first_frame": 139,
+      "frames": 8,
+      "reason": "sampling"
+    },
+    {
+      "text": "J7NW-28XP",
+      "first_frame": 169,
+      "frames": 8,
+      "reason": "sampling"
+    },
+    {
+      "text": "K7DX-83QP",
+      "first_frame": 189,
+      "frames": 1,
+      "reason": "sampling"
+    }
+  ],
+  "unmatched": []
+}

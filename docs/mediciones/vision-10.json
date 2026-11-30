@@ -1,0 +1,73 @@
+{
+  "decoded": 192,
+  "analyzed": 64,
+  "missing_pts": 0,
+  "duration_ms": 6400,
+  "last_ms": 6367,
+  "video_stream": 0,
+  "timeline_origin": "0",
+  "engine": "Apple Vision",
+  "mode": "10",
+  "video": "flashes-1080p.mp4",
+  "seconds": 4.176,
+  "frames_per_second": 15.33,
+  "max_rss_bytes": 196804608,
+  "evidence_bytes": 1946777,
+  "evidence_images": 18,
+  "source_bytes": 305113,
+  "expected": {
+    "1": 13,
+    "2": 6,
+    "8": 6
+  },
+  "correct": {
+    "1": 7,
+    "2": 5,
+    "8": 6
+  },
+  "missed": [
+    {
+      "text": "VX4P-67HT",
+      "first_frame": 7,
+      "frames": 1,
+      "reason": "sampling"
+    },
+    {
+      "text": "G5KX-46TP",
+      "first_frame": 23,
+      "frames": 1,
+      "reason": "sampling"
+    },
+    {
+      "text": "X4KR-62ZP",
+      "first_frame": 38,
+      "frames": 1,
+      "reason": "sampling"
+    },
+    {
+      "text": "V3JT-28MP",
+      "first_frame": 52,
+      "frames": 1,
+      "reason": "sampling"
+    },
+    {
+      "text": "H8RV-54MX",
+      "first_frame": 68,
+      "frames": 1,
+      "reason": "sampling"
+    },
+    {
+      "text": "D4VK-97QH",
+      "first_frame": 82,
+      "frames": 1,
+      "reason": "sampling"
+    },
+    {
+      "text": "T6QD-57JM",
+      "first_frame": 109,
+      "frames": 2,
+      "reason": "sampling"
+    }
+  ],
+  "unmatched": []
+}

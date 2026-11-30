@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Discussions and engine integration questions
+    url: https://github.com/JusticeGG-dev/CodeHunter/discussions
+    about: Ask about usage, adapters or future design.
+  - name: Private vulnerability report
+    url: https://github.com/JusticeGG-dev/CodeHunter/security/advisories/new
+    about: Report security concerns privately.

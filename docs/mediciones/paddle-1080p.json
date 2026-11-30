@@ -1,0 +1,29 @@
+{
+  "decoded": 192,
+  "analyzed": 192,
+  "missing_pts": 0,
+  "duration_ms": 6400,
+  "last_ms": 6367,
+  "video_stream": 0,
+  "timeline_origin": "0",
+  "engine": "PaddleOCR",
+  "mode": "all",
+  "seconds": 187.818,
+  "frames_per_second": 1.02,
+  "max_rss_bytes": 1508786176,
+  "evidence_bytes": 2691608,
+  "evidence_images": 25,
+  "source_bytes": 305113,
+  "expected": {
+    "1": 13,
+    "2": 6,
+    "8": 6
+  },
+  "correct": {
+    "1": 13,
+    "2": 6,
+    "8": 6
+  },
+  "missed": [],
+  "unmatched": []
+}

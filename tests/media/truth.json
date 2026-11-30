@@ -1,0 +1,131 @@
+{
+  "fps": 30,
+  "frames": 192,
+  "appearances": [
+    {
+      "text": "K7DX-83QP",
+      "first_frame": 0,
+      "frames": 1
+    },
+    {
+      "text": "VX4P-67HT",
+      "first_frame": 7,
+      "frames": 1
+    },
+    {
+      "text": "W8DK-32JX",
+      "first_frame": 15,
+      "frames": 1
+    },
+    {
+      "text": "G5KX-46TP",
+      "first_frame": 23,
+      "frames": 1
+    },
+    {
+      "text": "M9HZ-57JD",
+      "first_frame": 30,
+      "frames": 1
+    },
+    {
+      "text": "X4KR-62ZP",
+      "first_frame": 38,
+      "frames": 1
+    },
+    {
+      "text": "Z7KH-83XD",
+      "first_frame": 45,
+      "frames": 1
+    },
+    {
+      "text": "V3JT-28MP",
+      "first_frame": 52,
+      "frames": 1
+    },
+    {
+      "text": "Y6QN-73JK",
+      "first_frame": 60,
+      "frames": 1
+    },
+    {
+      "text": "H8RV-54MX",
+      "first_frame": 68,
+      "frames": 1
+    },
+    {
+      "text": "J5QX-26NP",
+      "first_frame": 75,
+      "frames": 1
+    },
+    {
+      "text": "D4VK-97QH",
+      "first_frame": 82,
+      "frames": 1
+    },
+    {
+      "text": "R7MP-34XD",
+      "first_frame": 90,
+      "frames": 2
+    },
+    {
+      "text": "P8WX-65TK",
+      "first_frame": 96,
+      "frames": 2
+    },
+    {
+      "text": "Q5VN-82YH",
+      "first_frame": 102,
+      "frames": 2
+    },
+    {
+      "text": "T6QD-57JM",
+      "first_frame": 109,
+      "frames": 2
+    },
+    {
+      "text": "X9HZ-47RP",
+      "first_frame": 116,
+      "frames": 2
+    },
+    {
+      "text": "V2KT-63MH",
+      "first_frame": 123,
+      "frames": 2
+    },
+    {
+      "text": "Z3TX-75QH",
+      "first_frame": 129,
+      "frames": 8
+    },
+    {
+      "text": "K4JP-97XV",
+      "first_frame": 139,
+      "frames": 8
+    },
+    {
+      "text": "M5YX-83HD",
+      "first_frame": 149,
+      "frames": 8
+    },
+    {
+      "text": "H6DM-54RK",
+      "first_frame": 159,
+      "frames": 8
+    },
+    {
+      "text": "J7NW-28XP",
+      "first_frame": 169,
+      "frames": 8
+    },
+    {
+      "text": "D8QV-39KH",
+      "first_frame": 179,
+      "frames": 8
+    },
+    {
+      "text": "K7DX-83QP",
+      "first_frame": 189,
+      "frames": 1
+    }
+  ]
+}

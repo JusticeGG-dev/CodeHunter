@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeHunter</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/ui.js"></script>
+</head>
+<body>
+<main>
+  <h1>CodeHunter</h1>
+  <form id="import">
+    <fieldset>
+      <legend>Importar vídeo</legend>
+      <label>Origen
+        <select id="source">
+          <option value="file">Archivo local</option>
+          <option value="direct">Enlace HTTPS directo</option>
+          <option value="page">Página de vídeo compatible con yt-dlp</option>
+        </select>
+      </label>
+      <label id="file-fields">Archivo <input id="file" type="file" required></label>
+      <div id="url-fields" hidden>
+        <label>URL del vídeo <input id="url" type="url" placeholder="https://…"></label>
+        <label>Adquisición
+          <select id="acquisition">
+            <option value="stream">Streaming · guardar solo evidencias</option>
+            <option value="download">Descarga completa · habilitar fragmentos</option>
+          </select>
+        </label>
+        <label class="check"><input id="permission" type="checkbox"> Tengo permiso para acceder y analizar este vídeo.</label>
+      </div>
+      <div class="options">
+        <label>Fotogramas
+          <select id="mode">
+            <option value="all">Todos los originales</option>
+            <option value="10">10 FPS</option>
+            <option value="4">4 FPS</option>
+            <option value="2">2 FPS</option>
+          </select>
+        </label>
+        <label>Buscar
+          <select id="kind">
+            <option value="unknown">Códigos de formato desconocido</option>
+            <option value="pattern">Expresión regular</option>
+            <option value="text">Todo el texto</option>
+          </select>
+        </label>
+        <label>Motor OCR
+          <select id="engines">
+            <option value="vision">Apple Vision</option>
+            <option value="paddle">PaddleOCR</option>
+            <option value="hybrid">Híbrido · Vision + PaddleOCR</option>
+          </select>
+        </label>
+        <label>Nivel OCR
+          <select id="level">
+            <option value="accurate">Preciso</option>
+            <option value="fast">Rápido</option>
+          </select>
+        </label>
+        <label>Confianza mínima
+          <input id="confidence" type="number" min="0" max="1" step="0.01" value="0">
+        </label>
+        <label>Trabajadores OCR
+          <select id="workers">
+            <option value="auto">Predeterminado (1)</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+          </select>
+        </label>
+      </div>
+      <label class="check" id="detail-field"><input id="detail" type="checkbox"> Mejorar texto pequeño y de bajo contraste con Vision</label>
+      <label class="check"><input id="reuse-identical" type="checkbox"> Reutilizar OCR en fotogramas consecutivos con píxeles idénticos</label>
+      <label id="pattern-field" hidden>Expresión regular
+        <input id="pattern" maxlength="250" placeholder="[A-Z0-9]{4}-[A-Z0-9]{4}" spellcheck="false">
+      </label>
+      <button type="submit" id="start">Analizar vídeo</button>
+      <button type="button" id="cancel-upload" hidden>Cancelar importación</button>
+      <div id="import-status" role="status"></div>
+    </fieldset>
+  </form>
+  <section aria-label="Análisis guardados">
+    <label>Análisis guardados <select id="jobs"></select></label>
+    <div id="analysis-status" role="status"></div>
+    <progress id="progress" aria-label="Progreso del análisis" max="100" hidden></progress>
+    <button type="button" id="cancel-job" hidden>Cancelar análisis</button>
+  </section>
+  <section id="results" hidden>
+    <div class="actions">
+      <a id="json-export">Exportar JSON</a>
+      <a id="csv-export">Exportar CSV</a>
+      <label>Filtrar detecciones <input id="filter" type="search"></label>
+      <label>Estado
+        <select id="review-filter">
+          <option value="">Todos</option>
+          <option value="pending">Pendientes</option>
+          <option value="confirmed">Confirmadas</option>
+          <option value="rejected">Descartadas</option>
+        </select>
+      </label>
+    </div>
+    <div id="results-count" aria-live="polite"></div>
+    <div id="detections"></div>
+  </section>
+  <dialog id="review">
+    <div class="review-heading">
+      <h2 id="review-title"></h2>
+      <button type="button" id="close">Cerrar</button>
+    </div>
+    <p id="review-meta"></p>
+    <a id="full-frame" target="_blank" rel="noopener"><img id="frame" alt="Fotograma original de la detección"></a>
+    <div><button type="button" id="get-clip">Cargar fragmento</button></div>
+    <video id="clip" controls playsinline hidden></video>
+    <form id="review-form">
+      <label>Revisión
+        <select id="decision">
+          <option value="pending">Pendiente</option>
+          <option value="confirmed">Confirmada</option>
+          <option value="rejected">Descartada</option>
+        </select>
+      </label>
+      <label>Transcripción corregida (opcional) <input id="correction" maxlength="500" spellcheck="false"></label>
+      <button type="submit" id="save-review">Guardar revisión</button>
+      <div id="review-status" role="status"></div>
+    </form>
+  </dialog>
+</main>
+</body>
+</html>

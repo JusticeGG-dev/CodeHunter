@@ -1,0 +1,355 @@
+[
+  {
+    "video": "long-motion",
+    "text": "VX4P-67HT",
+    "first_frame": 241,
+    "frames": 3,
+    "font_px": 18,
+    "contrast": "bajo",
+    "blur_px": 0.7,
+    "standard": [],
+    "detail": [
+      241,
+      242,
+      243
+    ]
+  },
+  {
+    "video": "long-motion",
+    "text": "G5KX-46TP",
+    "first_frame": 531,
+    "frames": 1,
+    "font_px": 12,
+    "contrast": "bajo",
+    "blur_px": 1.2,
+    "standard": [],
+    "detail": []
+  },
+  {
+    "video": "long-motion",
+    "text": "M9HZ-57JD",
+    "first_frame": 672,
+    "frames": 3,
+    "font_px": 32,
+    "contrast": "normal",
+    "blur_px": 0.7,
+    "standard": [
+      672,
+      673,
+      674
+    ],
+    "detail": [
+      672,
+      673,
+      674
+    ]
+  },
+  {
+    "video": "long-motion",
+    "text": "V3JT-28MP",
+    "first_frame": 1107,
+    "frames": 3,
+    "font_px": 12,
+    "contrast": "bajo",
+    "blur_px": 1.2,
+    "standard": [],
+    "detail": []
+  },
+  {
+    "video": "long-motion",
+    "text": "J5QX-26NP",
+    "first_frame": 1538,
+    "frames": 3,
+    "font_px": 14,
+    "contrast": "bajo",
+    "blur_px": 0.7,
+    "standard": [
+      1538,
+      1539,
+      1540
+    ],
+    "detail": [
+      1538,
+      1539,
+      1540
+    ]
+  },
+  {
+    "video": "long-motion",
+    "text": "D4VK-97QH",
+    "first_frame": 1683,
+    "frames": 12,
+    "font_px": 12,
+    "contrast": "bajo",
+    "blur_px": 1.2,
+    "standard": [],
+    "detail": []
+  },
+  {
+    "video": "long-motion",
+    "text": "P8WX-65TK",
+    "first_frame": 1969,
+    "frames": 3,
+    "font_px": 18,
+    "contrast": "bajo",
+    "blur_px": 0.7,
+    "standard": [
+      1969,
+      1970,
+      1971
+    ],
+    "detail": [
+      1969,
+      1970,
+      1971
+    ]
+  },
+  {
+    "video": "long-motion",
+    "text": "T6QD-57JM",
+    "first_frame": 2259,
+    "frames": 1,
+    "font_px": 12,
+    "contrast": "bajo",
+    "blur_px": 1.2,
+    "standard": [],
+    "detail": []
+  },
+  {
+    "video": "long-motion",
+    "text": "X9HZ-47RP",
+    "first_frame": 2400,
+    "frames": 3,
+    "font_px": 32,
+    "contrast": "normal",
+    "blur_px": 0.7,
+    "standard": [
+      2400,
+      2401,
+      2402
+    ],
+    "detail": [
+      2400,
+      2401,
+      2402
+    ]
+  },
+  {
+    "video": "long-motion",
+    "text": "K4JP-97XV",
+    "first_frame": 2835,
+    "frames": 3,
+    "font_px": 12,
+    "contrast": "bajo",
+    "blur_px": 1.2,
+    "standard": [],
+    "detail": [
+      2837
+    ]
+  },
+  {
+    "video": "long-motion",
+    "text": "J7NW-28XP",
+    "first_frame": 3266,
+    "frames": 3,
+    "font_px": 14,
+    "contrast": "bajo",
+    "blur_px": 0.7,
+    "standard": [
+      3266,
+      3267
+    ],
+    "detail": [
+      3266,
+      3267,
+      3268
+    ]
+  },
+  {
+    "video": "long-motion",
+    "text": "D8QV-39KH",
+    "first_frame": 3411,
+    "frames": 12,
+    "font_px": 12,
+    "contrast": "bajo",
+    "blur_px": 1.2,
+    "standard": [],
+    "detail": []
+  },
+  {
+    "video": "long-static",
+    "text": "VX4P-67HT",
+    "first_frame": 221,
+    "frames": 3,
+    "font_px": 18,
+    "contrast": "bajo",
+    "blur_px": 0.7,
+    "standard": [],
+    "detail": [
+      221,
+      222,
+      223
+    ]
+  },
+  {
+    "video": "long-static",
+    "text": "G5KX-46TP",
+    "first_frame": 513,
+    "frames": 1,
+    "font_px": 12,
+    "contrast": "bajo",
+    "blur_px": 1.2,
+    "standard": [],
+    "detail": []
+  },
+  {
+    "video": "long-static",
+    "text": "M9HZ-57JD",
+    "first_frame": 660,
+    "frames": 3,
+    "font_px": 32,
+    "contrast": "normal",
+    "blur_px": 0.7,
+    "standard": [
+      660,
+      661,
+      662
+    ],
+    "detail": [
+      660,
+      661,
+      662
+    ]
+  },
+  {
+    "video": "long-static",
+    "text": "V3JT-28MP",
+    "first_frame": 1093,
+    "frames": 3,
+    "font_px": 12,
+    "contrast": "bajo",
+    "blur_px": 1.2,
+    "standard": [],
+    "detail": []
+  },
+  {
+    "video": "long-static",
+    "text": "J5QX-26NP",
+    "first_frame": 1532,
+    "frames": 3,
+    "font_px": 14,
+    "contrast": "bajo",
+    "blur_px": 0.7,
+    "standard": [
+      1532,
+      1533,
+      1534
+    ],
+    "detail": [
+      1532,
+      1533,
+      1534
+    ]
+  },
+  {
+    "video": "long-static",
+    "text": "D4VK-97QH",
+    "first_frame": 1673,
+    "frames": 10,
+    "font_px": 12,
+    "contrast": "bajo",
+    "blur_px": 1.2,
+    "standard": [],
+    "detail": []
+  },
+  {
+    "video": "long-static",
+    "text": "P8WX-65TK",
+    "first_frame": 1961,
+    "frames": 3,
+    "font_px": 18,
+    "contrast": "bajo",
+    "blur_px": 0.7,
+    "standard": [
+      1961,
+      1962,
+      1963
+    ],
+    "detail": [
+      1961,
+      1962,
+      1963
+    ]
+  },
+  {
+    "video": "long-static",
+    "text": "T6QD-57JM",
+    "first_frame": 2253,
+    "frames": 1,
+    "font_px": 12,
+    "contrast": "bajo",
+    "blur_px": 1.2,
+    "standard": [],
+    "detail": []
+  },
+  {
+    "video": "long-static",
+    "text": "X9HZ-47RP",
+    "first_frame": 2400,
+    "frames": 3,
+    "font_px": 32,
+    "contrast": "normal",
+    "blur_px": 0.7,
+    "standard": [
+      2400,
+      2401,
+      2402
+    ],
+    "detail": [
+      2400,
+      2401,
+      2402
+    ]
+  },
+  {
+    "video": "long-static",
+    "text": "K4JP-97XV",
+    "first_frame": 2833,
+    "frames": 3,
+    "font_px": 12,
+    "contrast": "bajo",
+    "blur_px": 1.2,
+    "standard": [],
+    "detail": [
+      2833,
+      2834,
+      2835
+    ]
+  },
+  {
+    "video": "long-static",
+    "text": "J7NW-28XP",
+    "first_frame": 3272,
+    "frames": 3,
+    "font_px": 14,
+    "contrast": "bajo",
+    "blur_px": 0.7,
+    "standard": [],
+    "detail": [
+      3272,
+      3273,
+      3274
+    ]
+  },
+  {
+    "video": "long-static",
+    "text": "D8QV-39KH",
+    "first_frame": 3413,
+    "frames": 10,
+    "font_px": 12,
+    "contrast": "bajo",
+    "blur_px": 1.2,
+    "standard": [],
+    "detail": []
+  }
+]

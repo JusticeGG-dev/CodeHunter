@@ -1,0 +1,105 @@
+"""Regression coverage for engine composition and exhaustive frame accounting."""
+import hashlib
+import tempfile
+import unittest
+from contextlib import contextmanager
+from fractions import Fraction
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from PIL import Image
+
+from codehunter.core import EngineRegistry, scan, settings
+from codehunter.decoding import Video
+
+
+def frames(spec):
+    @contextmanager
+    def decode(source, checkpoint):
+        def samples():
+            for color, pts in spec:
+                checkpoint()
+                image = Image.new("RGB", (6, 4), color)
+                yield SimpleNamespace(pts=pts, time_base=Fraction(1, 10), rotation=0,
+                                      is_corrupt=False, to_image=lambda: image)
+        yield Video(samples(), 0, 500, Fraction(0))
+    return patch("codehunter.scan.decoded_video", decode)
+
+
+def evidence_hashes(output):
+    return {image.name: hashlib.sha256(image.read_bytes()).hexdigest()
+            for image in (output / "frames").iterdir()}
+
+
+class TestCore(unittest.TestCase):
+    def test_parallel_composition_and_pixel_reuse_preserve_samples(self):
+        class Engine:
+            def __init__(self, secondary):
+                self.secondary = secondary
+
+            def analyze(self, image):
+                blue = image.getpixel((0, 0))[2] > 0
+                if self.secondary:
+                    return {"K7DX-83QP": (0.9, "otro K7DX-83QP"), "P4TX-46PP": (0.8, "P4TX-46PP")}
+                return {} if blue else {"K7DX-83QP": (0.5, "K7DX-83QP")}
+
+        registry = EngineRegistry()
+        registry.register("primero", lambda *_: Engine(False), reusable=True)
+        registry.register("segundo", lambda *_: Engine(True), reusable=True)
+        spec = [("blue", 0), ("blue", 1), ("red", 2), ("red", 3), ("green", 4)]
+        with tempfile.TemporaryDirectory() as tmp, frames(spec):
+            strict = Path(tmp) / "strict"
+            cached = Path(tmp) / "cached"
+            config = {"engines": ["primero", "segundo"]}
+            original = scan(None, strict, config, registry=registry)
+            reused = scan(None, cached, dict(config, workers=2, reuse_identical=True), registry=registry)
+            self.assertEqual(reused["detections"], original["detections"])
+            self.assertEqual(evidence_hashes(strict), evidence_hashes(cached))
+            self.assertEqual((reused["analyzed"], reused["ocr_frames"], reused["reused_frames"]), (5, 3, 2))
+            self.assertEqual(original["ocr_frames"], 5)
+            primary, secondary = reused["detections"]
+            self.assertEqual((primary["frame"], primary["first_frame"], primary["last_frame"]), (2, 0, 4))
+            self.assertEqual(primary["confidence"], 0.5)
+            self.assertEqual([entry["engine"] for entry in primary["ocr_sources"]], ["primero", "segundo"])
+            self.assertEqual(secondary["samples"], 5)
+
+    def test_missing_timestamp_preserves_evidence_in_exhaustive_mode(self):
+        class Engine:
+            def analyze(self, image):
+                return {"A": (1, "A")}
+
+        with tempfile.TemporaryDirectory() as tmp, frames([("red", 0), ("blue", None), ("green", 2)]):
+            strict = Path(tmp) / "strict"
+            result = scan(None, strict, {}, engine=Engine())
+            self.assertEqual([row["timestamp_ms"] for row in result["detections"]], [0, None, 200])
+            self.assertEqual((result["missing_pts"], result["undated_analyzed"]), (1, 1))
+            with Image.open(strict / "frames" / "1.png") as original:
+                self.assertEqual(original.getpixel((0, 0)), (0, 0, 255))
+            sampled = scan(None, Path(tmp) / "sampled", {"mode": "10"}, engine=Engine())
+            self.assertEqual((sampled["skipped_frames"], sampled["missing_pts"]), (1, 1))
+
+    def test_engine_failure_discards_only_this_analysis_files(self):
+        class Engine:
+            def analyze(self, image):
+                if image.getpixel((0, 0))[2]:
+                    raise RuntimeError("fallo del motor")
+                return {"A": (1, "A")}
+
+        with tempfile.TemporaryDirectory() as tmp, frames([("red", 0), ("blue", 1)]):
+            output = Path(tmp)
+            (output / "existing.txt").touch()
+            with self.assertRaisesRegex(RuntimeError, "fallo del motor"):
+                scan(None, output, {}, engine=Engine())
+            self.assertEqual(list((output / "frames").iterdir()), [])
+            self.assertTrue((output / "existing.txt").is_file())
+
+    def test_engine_settings_reject_unsupported_combinations(self):
+        with self.assertRaisesRegex(ValueError, "trabajador"):
+            settings({"engines": "hybrid", "workers": 2})
+        with self.assertRaisesRegex(ValueError, "Vision"):
+            settings({"engines": "paddle", "detail": True})
+        registry = EngineRegistry()
+        registry.register("custom", lambda *_: None)
+        with self.assertRaisesRegex(ValueError, "reutilización"):
+            settings({"engines": "custom", "reuse_identical": True}, registry=registry)

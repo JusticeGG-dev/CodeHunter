@@ -1,0 +1,46 @@
+# Build an external frame engine
+
+Install CodeHunter as a Python package on the validated platform. In your own package, implement `FrameEngine.analyze(image)` and register a factory on a registry instance. The Python caller supplies that registry to `scan`. This extension path leaves the CodeHunter source tree independent of your engine.
+
+```python
+from codehunter.core import FrameEngine, default_registry, scan
+
+
+def register_reader(registry, make_reader):
+    """make_reader(level) creates an independent OCR backend for one worker."""
+    class Adapter(FrameEngine):
+        def __init__(self, config, candidates):
+            self.reader = make_reader(config["level"])
+            self.candidates = candidates
+            self.minimum = config["confidence"]
+
+        def analyze(self, image):
+            matches = {}
+            for line, confidence in self.reader.recognize(image):
+                if confidence < self.minimum:
+                    continue
+                for value in self.candidates(line):
+                    if value not in matches or confidence > matches[value][0]:
+                        matches[value] = (confidence, line)
+            return matches
+
+    registry.register("my-reader", Adapter, max_workers=1)
+
+
+def analyze_file(path, output, make_reader):
+    registry = default_registry()
+    register_reader(registry, make_reader)
+    return scan(path, output, {
+        "mode": "all",
+        "kind": "text",
+        "engines": ["vision", "my-reader"],
+    }, registry=registry)
+```
+
+- Treat the PIL RGB image as read-only. Return a mapping from the detected value to `(confidence, original_ocr_line)`, with a finite score in `[0, 1]`. Return an empty mapping for an evaluated frame with no matches. Raise on backend failures so the scan reports the error.
+- Each worker receives a separate engine instance. Set `max_workers` to the number you have verified for your backend. Declare `reusable=True` only if the result depends exclusively on the image pixels and the fixed configuration.
+- The `candidates` callback applies the configured text matching policy. The core supplies the timestamp and chooses evidence from the original decoded frame.
+- For a single engine use its registered name as `engines`. For multiple engines supply an ordered list. The first engine has priority for the same detected value. Other literal values and the provenance for shared matches remain available in the result.
+- The Alpha's built-in web form selects the bundled engines. External engines are registered and selected by the Python caller. Test your adapter against a tiny annotated video and check timestamps, exact strings, evidence hashes and failure cleanup. The [core contract tests](../tests/test_core.py) show composition and original-frame assertions.
+
+The API is Alpha. Describe the CodeHunter version you verified, distribute your engine in its own package and keep backend dependencies there.

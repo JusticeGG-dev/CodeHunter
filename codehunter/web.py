@@ -1,0 +1,484 @@
+"""Local browser interface and job lifecycle."""
+import argparse
+import csv
+import fcntl
+import io
+import json
+import mimetypes
+import re
+import secrets
+import shutil
+import subprocess
+import threading
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+from . import __version__
+from .acquisition import MAX_SOURCE, Cancelled, HTTPSMedia, download, https_url, resolve_page
+from .core import scan, settings
+from .decoding import FORMATS
+from .results import read_json, write_json
+
+STATIC = Path(__file__).parent
+MAX_JSON = 8192
+BUSY = ("importing", "queued", "resolving", "downloading", "streaming", "analyzing")
+JOB_PATH = re.compile(r"/jobs/([a-f0-9]{32})(?:/(.*))?")
+REVIEWS = ("pending", "confirmed", "rejected")
+COLUMNS = (
+    "id", "text", "ocr_line", "confidence", "status", "corrected_text", "image", "samples",
+    "timestamp_ms", "frame", "pts", "time_base", "first_timestamp_ms", "first_frame", "first_pts",
+    "first_time_base", "last_timestamp_ms", "last_frame", "last_pts", "last_time_base",
+)
+
+
+class Jobs:
+    def __init__(self, root):
+        self.root = root
+        root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.lock_file = (root / ".lock").open("a")
+        try:
+            fcntl.flock(self.lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            self.lock_file.close()
+            raise ValueError("Otra instancia de CodeHunter ya usa esta carpeta de datos.") from None
+        for path in root.glob("*/job.json"):
+            state = read_json(path)
+            if state["state"] in BUSY:
+                self.discard_incomplete(path.parent)
+                state.update(state="failed", error="El programa se cerró antes de terminar el análisis.")
+                write_json(path, state)
+        self.executor = ThreadPoolExecutor(max_workers=1)
+        self.lifecycle = threading.Lock()
+        self.active = {}
+        self.review_lock = threading.Lock()
+        self.clip_lock = threading.Lock()
+
+    def create(self, name, config, state, acquisition=None):
+        directory = self.root / uuid.uuid4().hex
+        directory.mkdir(mode=0o700)
+        job = dict(id=directory.name, name=name, config=config, state=state, created=time.time())
+        if acquisition is not None:
+            job["acquisition"] = acquisition
+        write_json(directory / "job.json", job)
+        return directory, job
+
+    @staticmethod
+    def update(directory, job, **changes):
+        job.update(changes)
+        write_json(directory / "job.json", job)
+
+    @staticmethod
+    def discard_incomplete(directory):
+        (directory / "source.part").unlink(missing_ok=True)
+        (directory / "result.json").unlink(missing_ok=True)
+        (directory / "result.tmp").unlink(missing_ok=True)
+        frames = directory / "frames"
+        if frames.is_dir():
+            shutil.rmtree(frames)
+
+    def enqueue(self, directory, job, url=None, source_type="direct"):
+        event = threading.Event()
+        with self.lifecycle:
+            future = self.executor.submit(self.run, directory, job, event, url, source_type)
+            self.active[job["id"]] = (event, future)
+
+    def status(self, directory):
+        with self.lifecycle:
+            job = read_json(directory / "job.json")
+            active = self.active.get(job["id"])
+            if active and active[0].is_set():
+                job["state"] = "cancelling"
+            return job
+
+    def cancel(self, directory):
+        with self.lifecycle:
+            job = read_json(directory / "job.json")
+            active = self.active.get(job["id"])
+            if active is None:
+                return job["state"]
+            event, future = active
+            event.set()
+            if future.cancel():
+                (directory / "source").unlink(missing_ok=True)
+                self.update(directory, job, state="cancelled")
+                del self.active[job["id"]]
+                return "cancelled"
+            return "cancelling"
+
+    def shutdown(self):
+        with self.lifecycle:
+            for event, _ in self.active.values():
+                event.set()
+        self.executor.shutdown(wait=True)
+        self.lock_file.close()
+
+    def run(self, directory, job, event, url, source_type):
+        source = directory / "source"
+        partial = directory / "source.part"
+
+        def checkpoint():
+            if event.is_set():
+                raise Cancelled
+
+        last_update = 0
+
+        def progress(decoded, analyzed, position, duration, found):
+            nonlocal last_update
+            now = time.monotonic()
+            if now - last_update >= 0.2:
+                self.update(directory, job, decoded=decoded, analyzed=analyzed, position_ms=position,
+                            duration_ms=duration, found=found)
+                last_update = now
+
+        def bytes_progress(copied, total):
+            nonlocal last_update
+            now = time.monotonic()
+            if now - last_update >= 0.25 or copied == total:
+                self.update(directory, job, downloaded=copied, download_total=total)
+                last_update = now
+
+        try:
+            checkpoint()
+            streaming = job.get("acquisition") == "stream"
+            if url:
+                headers = {"User-Agent": f"CodeHunter/{__version__}"}
+                if source_type == "page":
+                    self.update(directory, job, state="resolving")
+                    url, supplied = resolve_page(url, checkpoint)
+                    headers.update(supplied)
+                self.update(directory, job, state="streaming" if streaming else "downloading")
+                with HTTPSMedia(url, headers, checkpoint, streaming=streaming) as media:
+                    if streaming:
+                        result = scan(media, directory, job["config"], progress, checkpoint=checkpoint)
+                    else:
+                        download(media, partial, bytes_progress)
+                        checkpoint()
+                        partial.replace(source)
+            if not streaming:
+                last_update = 0
+                self.update(directory, job, state="analyzing")
+                result = scan(source, directory, job["config"], progress, checkpoint=checkpoint)
+            result["metrics"]["retained_source_bytes"] = 0 if streaming else source.stat().st_size
+            with self.lifecycle:
+                checkpoint()
+                write_json(directory / "result.json", result)
+                self.update(directory, job, state="done", decoded=result["decoded"], analyzed=result["analyzed"],
+                            position_ms=result["last_ms"], duration_ms=result["duration_ms"],
+                            found=len(result["detections"]))
+                del self.active[job["id"]]
+        except Exception as error:
+            with self.lifecycle:
+                cancelled = event.is_set() or isinstance(error, Cancelled)
+                try:
+                    self.discard_incomplete(directory)
+                    if cancelled:
+                        source.unlink(missing_ok=True)
+                finally:
+                    if cancelled:
+                        self.update(directory, job, state="cancelled")
+                    else:
+                        self.update(directory, job, state="failed", error=str(error) or type(error).__name__)
+                    del self.active[job["id"]]
+
+    @staticmethod
+    def result(directory):
+        result = read_json(directory / "result.json")
+        review_path = directory / "review.json"
+        reviews = read_json(review_path) if review_path.is_file() else {}
+        for row in result["detections"]:
+            row.update(reviews.get(str(row["id"]), {"status": "pending", "corrected_text": ""}))
+        return result
+
+    def review(self, directory, detection_id, body):
+        if body.get("status") not in REVIEWS or not isinstance(body.get("corrected_text"), str):
+            raise ValueError("Revisión inválida.")
+        correction = body["corrected_text"].strip()
+        if len(correction) > 500:
+            raise ValueError("La transcripción admite hasta 500 caracteres.")
+        with self.review_lock:
+            result = read_json(directory / "result.json")
+            if not 1 <= detection_id <= len(result["detections"]):
+                raise FileNotFoundError
+            path = directory / "review.json"
+            reviews = read_json(path) if path.is_file() else {}
+            reviews[str(detection_id)] = dict(status=body["status"], corrected_text=correction)
+            write_json(path, reviews)
+
+    def clip(self, directory, detection_id):
+        if not (directory / "source").is_file():
+            raise ValueError("La revisión con fragmentos requiere un análisis con descarga completa.")
+        result = read_json(directory / "result.json")
+        rows = result["detections"]
+        if not 1 <= detection_id <= len(rows):
+            raise FileNotFoundError
+        row = rows[detection_id - 1]
+        if row["timestamp_ms"] is None:
+            raise ValueError("El fotograma de esta detección no tiene marca temporal para preparar un fragmento.")
+        clip = directory / f"clip-{row['frame']}.mp4"
+        with self.clip_lock:
+            if not clip.is_file():
+                partial = clip.with_name(f"{clip.stem}.part.mp4")
+                start = max(0, (row["timestamp_ms"] - 1250) / 1000)
+                try:
+                    command = [
+                        "ffmpeg", "-nostdin", "-v", "error", "-y", "-protocol_whitelist", "file",
+                        "-format_whitelist", FORMATS, "-ss", f"{start:.3f}", "-i", str(directory / "source"),
+                        "-t", "2.5", "-map", f"0:{result['video_stream']}", "-map", "0:a:0?",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-threads", "2",
+                        "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-pix_fmt", "yuv420p",
+                        "-fps_mode", "vfr", "-c:a", "aac", "-movflags", "+faststart", str(partial),
+                    ]
+                    subprocess.run(command, check=True, capture_output=True, timeout=90)
+                    if partial.stat().st_size < 512:
+                        raise ValueError("FFmpeg no encontró vídeo cerca de la marca.")
+                    partial.replace(clip)
+                except (subprocess.SubprocessError, OSError) as error:
+                    raise ValueError("FFmpeg no pudo preparar el fragmento de vídeo.") from error
+                finally:
+                    partial.unlink(missing_ok=True)
+        return clip
+
+
+class Handler(BaseHTTPRequestHandler):
+    def access(self, mutation=False):
+        origin = self.server.origin
+        if (self.headers.get("Host") != origin.removeprefix("http://")
+                or self.headers.get("Origin") not in (None, origin)
+                or self.headers.get("Sec-Fetch-Site") == "cross-site"):
+            self.json({"error": "Origen inválido."}, 403)
+            return False
+        if mutation and not secrets.compare_digest(self.headers.get("X-CodeHunter-Token", ""), self.server.token):
+            self.json({"error": "Recarga CodeHunter para iniciar una nueva sesión."}, 403)
+            return False
+        return True
+
+    @property
+    def jobs(self):
+        return self.server.jobs
+
+    def send_payload(self, data, mime, status=200, filename=None):
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+        if filename:
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def json(self, data, status=200):
+        self.send_payload(json.dumps(data, ensure_ascii=False).encode(), "application/json", status)
+
+    def file(self, path, mime):
+        with path.open("rb") as data:
+            length = path.stat().st_size
+            start, end = 0, length - 1
+            requested = self.headers.get("Range")
+            if requested:
+                match = re.fullmatch(r"bytes=(\d{0,18})-(\d{0,18})", requested)
+                if match and (match[1] or match[2]):
+                    if match[1]:
+                        start = int(match[1])
+                        if match[2]:
+                            end = min(end, int(match[2]))
+                    else:
+                        start = max(0, length - int(match[2]))
+                else:
+                    start = length
+                if start > end:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{length}")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+            self.send_response(206 if requested else 200)
+            self.send_header("Content-Type", mime)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(end - start + 1))
+            if requested:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{length}")
+            self.end_headers()
+            data.seek(start)
+            remaining = end - start + 1
+            while remaining and (chunk := data.read(min(remaining, 1024**2))):
+                self.wfile.write(chunk)
+                remaining -= len(chunk)
+
+    def do_GET(self):
+        if not self.access():
+            return
+        try:
+            self.get_route(urlsplit(self.path).path)
+        except FileNotFoundError:
+            self.json({"error": "Resultado o archivo inexistente."}, 404)
+        except ValueError as error:
+            self.json({"error": str(error)}, 422)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def get_route(self, route):
+        if route in ("/", "/ui.js", "/style.css"):
+            file = STATIC / {"/": "index.html", "/ui.js": "ui.js", "/style.css": "style.css"}[route]
+            self.send_payload(file.read_bytes(), mimetypes.guess_type(file)[0] + "; charset=utf-8")
+            return
+        if route == "/session":
+            self.json({"token": self.server.token})
+            return
+        if route == "/jobs":
+            states = [self.jobs.status(path.parent) for path in self.jobs.root.glob("*/job.json")]
+            self.json(sorted(states, key=lambda item: item["created"], reverse=True))
+            return
+        match = JOB_PATH.fullmatch(route)
+        if match is None:
+            raise FileNotFoundError
+        directory, action = self.jobs.root / match[1], match[2]
+        state = self.jobs.status(directory)
+        if not action:
+            self.json(state)
+        elif state["state"] != "done":
+            raise FileNotFoundError
+        elif action in ("results", "export.json", "export.csv"):
+            result = self.jobs.result(directory)
+            if action == "results":
+                self.json(result)
+            elif action == "export.json":
+                data = dict(video=state["name"], config=state["config"], **result)
+                self.send_payload((json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode(),
+                                  "application/json", filename="codehunter.json")
+            else:
+                csv_output = io.StringIO()
+                writer = csv.DictWriter(csv_output, COLUMNS)
+                writer.writeheader()
+                for row in result["detections"]:
+                    writer.writerow({k: csv_cell(row[k]) for k in COLUMNS})
+                self.send_payload(csv_output.getvalue().encode("utf-8-sig"), "text/csv; charset=utf-8",
+                                  filename="codehunter.csv")
+        elif re.fullmatch(r"frames/\d+\.png", action):
+            self.file(directory / action, "image/png")
+        elif clip := re.fullmatch(r"clip/(\d{1,10})", action):
+            self.file(self.jobs.clip(directory, int(clip[1])), "video/mp4")
+        else:
+            raise FileNotFoundError
+
+    def body_size(self, maximum):
+        value = self.headers.get("Content-Length", "")
+        if not value.isdecimal() or len(value) > 12 or not 0 < int(value) <= maximum:
+            raise ValueError("Tamaño de importación inválido o superior al máximo permitido.")
+        return int(value)
+
+    def json_body(self):
+        value = json.loads(self.rfile.read(self.body_size(MAX_JSON)))
+        if not isinstance(value, dict):
+            raise ValueError("Petición inválida.")
+        return value
+
+    def do_POST(self):
+        if not self.access(mutation=True):
+            return
+        try:
+            request = urlsplit(self.path)
+            if request.path == "/jobs/file":
+                self.upload(request)
+            elif request.path == "/jobs/url":
+                body = self.json_body()
+                if body.get("authorized") is not True:
+                    raise ValueError("Confirma que tienes permiso para acceder al vídeo y analizarlo.")
+                url = https_url(str(body.get("url", "")).strip())
+                info = urlsplit(url)
+                name = unquote(info.path.rsplit("/", 1)[-1]) or info.hostname
+                acquisition = body.get("acquisition", "download")
+                source_type = body.get("source_type", "direct")
+                if acquisition not in ("stream", "download") or source_type not in ("direct", "page"):
+                    raise ValueError("Tipo de enlace o modo de adquisición inválido.")
+                if source_type == "page" or info.query:
+                    name = info.hostname
+                directory, job = self.jobs.create(name[:240], settings(body), "queued", acquisition)
+                self.jobs.enqueue(directory, job, url, source_type)
+                self.json({"id": job["id"]}, 202)
+            elif (match := JOB_PATH.fullmatch(request.path)) and match[2] == "cancel":
+                self.json({"state": self.jobs.cancel(self.jobs.root / match[1])})
+            elif (match := JOB_PATH.fullmatch(request.path)) and match[2] and (
+                review := re.fullmatch(r"review/(\d{1,10})", match[2])
+            ):
+                self.jobs.review(self.jobs.root / match[1], int(review[1]), self.json_body())
+                self.json({"saved": True})
+            else:
+                raise FileNotFoundError
+        except FileNotFoundError:
+            self.json({"error": "Resultado inexistente."}, 404)
+        except (ValueError, OverflowError, TypeError) as error:
+            self.json({"error": str(error)}, 400)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def upload(self, request):
+        size = self.body_size(MAX_SOURCE)
+        fields = {key: values[-1] for key, values in parse_qs(request.query).items()}
+        name = Path(fields.get("name", "Vídeo local")).name[:240]
+        directory, job = self.jobs.create(name, settings(fields), "importing")
+        partial = directory / "source.part"
+        try:
+            with partial.open("wb") as dest:
+                while size:
+                    chunk = self.rfile.read(min(size, 1024**2))
+                    if not chunk:
+                        raise ValueError("La importación se interrumpió.")
+                    dest.write(chunk)
+                    size -= len(chunk)
+            partial.replace(directory / "source")
+            self.jobs.update(directory, job, state="queued")
+            self.jobs.enqueue(directory, job)
+        except Exception as error:
+            partial.unlink(missing_ok=True)
+            self.jobs.update(directory, job, state="failed", error=str(error))
+            if isinstance(error, OSError) and not isinstance(error, ConnectionError):
+                self.json({"error": "No se pudo guardar el vídeo en disco."}, 507)
+                return
+            raise
+        self.json({"id": job["id"]}, 202)
+
+
+def csv_cell(value):
+    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
+def main():
+    parser = argparse.ArgumentParser(description="CodeHunter para macOS Apple Silicon")
+    parser.add_argument("--port", type=int, default=8879)
+    parser.add_argument("--data", type=Path, default=Path(".codehunter"))
+    args = parser.parse_args()
+    if shutil.which("ffmpeg") is None:
+        parser.error("FFmpeg no está en PATH. Instálalo con brew install ffmpeg.")
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    except OSError as error:
+        parser.error(f"No se pudo abrir el puerto local ({error}). Puedes usar --port 0.")
+    with server:
+        try:
+            server.jobs = Jobs(args.data.resolve())
+        except ValueError as error:
+            parser.error(str(error))
+        server.origin = f"http://127.0.0.1:{server.server_port}"
+        server.token = secrets.token_urlsafe(32)
+        print(f"CodeHunter · {server.origin}", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.jobs.shutdown()
+
+
+if __name__ == "__main__":
+    main()
