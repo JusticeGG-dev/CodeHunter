@@ -44,3 +44,11 @@ def analyze_file(path, output, make_reader):
 - The Alpha's built-in web form selects the bundled engines. External engines are registered and selected by the Python caller. Test your adapter against a tiny annotated video and check timestamps, exact strings, evidence hashes and failure cleanup. The [core contract tests](../tests/test_core.py) show composition and original-frame assertions.
 
 The API is Alpha. Describe the CodeHunter version you verified, distribute your engine in its own package and keep backend dependencies there.
+
+
+## Ranking text observations
+
+Classification consumes a text observation and its optional context. Engine
+factories and the frame analysis contract remain available as before. An
+application can pass a local classifier to `scan(..., classifier=...)` or use
+the same scorer independently of decoding and OCR. [Intelligent Search API](intelligent-search.md)

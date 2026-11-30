@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install .
-      - run: python -m unittest -v tests.test_core
+      - run: python -m unittest -v tests.test_core tests.test_search
 
   macos-integration:
     name: macOS Alpha integration

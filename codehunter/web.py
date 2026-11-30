@@ -17,14 +17,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from PIL import Image, ImageOps, UnidentifiedImageError
+
 from . import __version__
 from .acquisition import MAX_SOURCE, Cancelled, HTTPSMedia, download, https_url, resolve_page
-from .core import scan, settings
+from .core import default_registry, scan, settings
 from .decoding import FORMATS
-from .results import read_json, write_json
+from .results import group_detections, read_json, write_json
+from .search import tokens
 
 STATIC = Path(__file__).parent
 MAX_JSON = 8192
+MAX_REFERENCE_BYTES = 5 * 1024**2
+MAX_REFERENCE_PIXELS = 8_000_000
+SEARCH_COLUMNS = ("result_id", "relevance", "relevance_reasons")
 BUSY = ("importing", "queued", "resolving", "downloading", "streaming", "analyzing")
 JOB_PATH = re.compile(r"/jobs/([a-f0-9]{32})(?:/(.*))?")
 REVIEWS = ("pending", "confirmed", "rejected")
@@ -189,6 +195,8 @@ class Jobs:
         result = read_json(directory / "result.json")
         review_path = directory / "review.json"
         reviews = read_json(review_path) if review_path.is_file() else {}
+        if "search" not in result:
+            result["search"] = group_detections(result["detections"])
         for row in result["detections"]:
             row.update(reviews.get(str(row["id"]), {"status": "pending", "corrected_text": ""}))
         return result
@@ -356,10 +364,19 @@ class Handler(BaseHTTPRequestHandler):
                                   "application/json", filename="codehunter.json")
             else:
                 csv_output = io.StringIO()
-                writer = csv.DictWriter(csv_output, COLUMNS)
+                ranked = state["config"].get("kind") == "intelligent"
+                columns = COLUMNS + SEARCH_COLUMNS if ranked else COLUMNS
+                groups = {item: group for group in result["search"]["results"]
+                          for item in group["appearance_ids"]} if ranked else {}
+                writer = csv.DictWriter(csv_output, columns)
                 writer.writeheader()
                 for row in result["detections"]:
-                    writer.writerow({k: csv_cell(row[k]) for k in COLUMNS})
+                    cells = {key: csv_cell(row[key]) for key in COLUMNS}
+                    if ranked:
+                        group = groups[row["id"]]
+                        cells.update(result_id=group["id"], relevance=group["relevance"],
+                                     relevance_reasons=csv_cell(" ".join(group["reasons"])))
+                    writer.writerow(cells)
                 self.send_payload(csv_output.getvalue().encode("utf-8-sig"), "text/csv; charset=utf-8",
                                   filename="codehunter.csv")
         elif re.fullmatch(r"frames/\d+\.png", action):
@@ -388,6 +405,8 @@ class Handler(BaseHTTPRequestHandler):
             request = urlsplit(self.path)
             if request.path == "/jobs/file":
                 self.upload(request)
+            elif request.path == "/search/reference":
+                self.reference(request)
             elif request.path == "/jobs/url":
                 body = self.json_body()
                 if body.get("authorized") is not True:
@@ -420,9 +439,33 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
+    def reference(self, request):
+        size = self.body_size(MAX_REFERENCE_BYTES)
+        fields = parse_qs(request.query)
+        registry = default_registry()
+        config = settings({"kind": "text", "engines": fields.get("engines", ["vision"])[-1]},
+                          registry=registry)
+        data = self.rfile.read(size)
+        try:
+            with Image.open(io.BytesIO(data), formats=["PNG", "JPEG"]) as source:
+                if source.width * source.height > MAX_REFERENCE_PIXELS or getattr(source, "n_frames", 1) != 1:
+                    raise ValueError("Usa una imagen estática de hasta 8 megapíxeles.")
+                image = ImageOps.exif_transpose(source).convert("RGB")
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
+            raise ValueError("Usa una imagen PNG o JPEG válida.") from error
+        try:
+            engine = registry.build(config["engines"], config, tokens)
+            detected = engine.analyze(image)
+        except RuntimeError as error:
+            raise ValueError(str(error)) from error
+        examples = [text for text in detected if len(text) <= 80]
+        self.json({"examples": examples[:24]})
+
     def upload(self, request):
         size = self.body_size(MAX_SOURCE)
         fields = {key: values[-1] for key, values in parse_qs(request.query).items()}
+        if "X-CodeHunter-Search-Profile" in self.headers:
+            fields["profile"] = json.loads(unquote(self.headers["X-CodeHunter-Search-Profile"]))
         name = Path(fields.get("name", "Vídeo local")).name[:240]
         directory, job = self.jobs.create(name, settings(fields), "importing")
         partial = directory / "source.part"

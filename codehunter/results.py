@@ -3,8 +3,10 @@ import fcntl
 import json
 import os
 from dataclasses import asdict
+from functools import lru_cache
 
 from .engines import Hit
+from .search import Candidate
 
 
 def read_json(path):
@@ -25,12 +27,15 @@ def timestamp_fields(prefix, stamp, origin, pts, time_base, number):
 
 
 class Evidence:
-    def __init__(self, output):
+    def __init__(self, output, classifier=None):
         self.frames = output / "frames"
         self.rows = []
         self.active = {}
         self.frame_refs = {}
         self.saved = set()
+        self.hit_frames = 0
+        self.classify = lru_cache(maxsize=2048)(classifier.score) if classifier is not None else None
+        self.relevance = {} if self.classify is not None else None
 
     def __enter__(self):
         self.frames.mkdir(parents=True, exist_ok=True)
@@ -58,6 +63,7 @@ class Evidence:
         return sum((self.frames / name).stat().st_size for name in self.frame_refs)
 
     def add(self, image, best, position):
+        self.hit_frames += bool(best)
         current = {}
         image_name = f"{position[-1]}.png"
         saved = False
@@ -71,6 +77,11 @@ class Evidence:
                 self.rows.append(row)
             row.update(timestamp_fields("last_", *position))
             row["samples"] += 1
+            if self.classify is not None:
+                relevance = self.classify(Candidate(value, hit.line))
+                previous_relevance = self.relevance.get(value)
+                if previous_relevance is None or relevance.score > previous_relevance.score:
+                    self.relevance[value] = relevance
             score = (-hit.priority, hit.confidence)
             if best_score is not None and score <= best_score:
                 current[value] = (row, best_score)
@@ -96,3 +107,23 @@ class Evidence:
             else:
                 row.pop("ocr_sources", None)
         self.active = current
+
+
+def group_detections(rows, relevance=None, *, checkpoint=lambda: None):
+    """Index literal results while keeping the original appearance IDs intact."""
+    by_text = {}
+    for row in rows:
+        checkpoint()
+        text = row["text"]
+        group = by_text.get(text)
+        if group is None:
+            score = relevance[text] if relevance is not None else None
+            group = by_text[text] = dict(id=len(by_text) + 1, text=text, appearance_ids=[], frames=0,
+                                         relevance=score.score if score is not None else None,
+                                         reasons=list(score.reasons) if score is not None else [])
+        group["appearance_ids"].append(row["id"])
+        group["frames"] += row["samples"]
+    groups = list(by_text.values())
+    if relevance is not None:
+        groups.sort(key=lambda group: (-group["relevance"], group["id"]))
+    return dict(unique_count=len(groups), appearance_count=len(rows), results=groups)
