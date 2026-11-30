@@ -18,6 +18,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from tests.job_wait import wait_for_job
 from tests.test_codehunter import MEDIA, PROJECT, VIDEO
 
 PATTERN = r"\b[A-Z0-9]{4}-[A-Z0-9]{4}\b"
@@ -159,15 +160,7 @@ class App:
         return self.request(f"/jobs/{job}/cancel", b"{}")["state"]
 
     def wait(self, job, timeout=45):
-        visited = set()
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            state = self.get(f"/jobs/{job}")
-            visited.add(state["state"])
-            if state["state"] in {"done", "failed", "cancelled"}:
-                return state, visited
-            time.sleep(0.05)
-        raise AssertionError(f"El análisis no terminó: {state}")
+        return wait_for_job(lambda: self.get(f"/jobs/{job}"), timeout=timeout)
 
     def result(self, job):
         return self.get(f"/jobs/{job}/results")
@@ -188,10 +181,12 @@ class TestStreaming(unittest.TestCase):
                 origin.release.set()
                 app.close()
 
-    def measured(self, app, create, *, saved_source, timeout=45):
+    def measured(self, app, create, *, saved_source, timeout=None):
         started = time.perf_counter()
         job = create()
-        state, visited = app.wait(job, timeout=timeout)
+        if timeout is None:
+            timeout = int(os.environ.get("CODEHUNTER_TEST_PARITY_TIMEOUT", "45"))
+        state, phases = app.wait(job, timeout=timeout)
         self.assertEqual(state["state"], "done", state)
         result = app.result(job)
         files = app.data / job
@@ -207,7 +202,8 @@ class TestStreaming(unittest.TestCase):
         self.assertEqual(scan_metrics["evidence_bytes"], metrics["evidence_bytes"])
         self.assertEqual(scan_metrics["retained_source_bytes"], metrics["retained_source_bytes"])
         self.assertGreater(scan_metrics["frames_per_second"], 0)
-        return result, images, metrics, visited, job
+        metrics.update(analysis_seconds=round(scan_metrics["seconds"], 3), phases=phases)
+        return result, images, metrics, phases.keys(), job
 
     def test_full_frame_parity_with_yt_dlp_and_https_ranges(self):
         timeout = int(os.environ.get("CODEHUNTER_1080P_JOB_TIMEOUT", "45"))
