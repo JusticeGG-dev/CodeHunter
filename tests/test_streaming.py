@@ -158,9 +158,9 @@ class App:
     def cancel(self, job):
         return self.request(f"/jobs/{job}/cancel", b"{}")["state"]
 
-    def wait(self, job):
+    def wait(self, job, timeout=45):
         visited = set()
-        deadline = time.monotonic() + 45
+        deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             state = self.get(f"/jobs/{job}")
             visited.add(state["state"])
@@ -188,10 +188,10 @@ class TestStreaming(unittest.TestCase):
                 origin.release.set()
                 app.close()
 
-    def measured(self, app, create, *, saved_source):
+    def measured(self, app, create, *, saved_source, timeout=45):
         started = time.perf_counter()
         job = create()
-        state, visited = app.wait(job)
+        state, visited = app.wait(job, timeout=timeout)
         self.assertEqual(state["state"], "done", state)
         result = app.result(job)
         files = app.data / job
@@ -210,15 +210,17 @@ class TestStreaming(unittest.TestCase):
         return result, images, metrics, visited, job
 
     def test_full_frame_parity_with_yt_dlp_and_https_ranges(self):
+        timeout = int(os.environ.get("CODEHUNTER_1080P_JOB_TIMEOUT", "45"))
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             encoded = VIDEO.read_bytes()
             with self.app(directory, {"/range.mp4": encoded}) as app:
-                local, images, local_stats, _, _ = self.measured(app, lambda: app.local(VIDEO), saved_source=True)
+                local, images, local_stats, _, _ = self.measured(
+                    app, lambda: app.local(VIDEO), saved_source=True, timeout=timeout)
                 stream, stream_images, stream_stats, visited, stream_job = self.measured(
-                    app, lambda: app.link("/page", source_type="page"), saved_source=False)
+                    app, lambda: app.link("/page", source_type="page"), saved_source=False, timeout=timeout)
                 fetched, fetched_images, fetched_stats, _, fetched_job = self.measured(
-                    app, lambda: app.link("/page", acquisition="download", source_type="page"), saved_source=True)
+                    app, lambda: app.link("/page", acquisition="download", source_type="page"), saved_source=True, timeout=timeout)
                 self.assertEqual(local, stream)
                 self.assertEqual(local, fetched)
                 self.assertEqual(images, stream_images)

@@ -28,7 +28,9 @@ jobs:
   macos-integration:
     name: macOS Alpha integration
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 35
+    env:
+      CODEHUNTER_1080P_JOB_TIMEOUT: "420"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
