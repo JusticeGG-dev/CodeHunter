@@ -11,12 +11,11 @@ from time import perf_counter
 
 from .acquisition import HTTPSMedia
 from .decoding import decoded_video, display_image
-from .engines import EngineRegistry, FrameEngine, VisionCodeEngine, default_registry
+from .engines import EngineRegistry, FrameEngine, VisionCodeEngine, ascii_code_candidates, default_registry
 from .results import Evidence, group_detections
 from .search import Classifier, RulesClassifier, SearchProfile, example_pattern, tokens
 
 MODES = ("2", "4", "10", "all")
-TOKEN = re.compile(r"(?<![\w-])[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*(?![\w-])")
 
 
 def boolean(value):
@@ -85,13 +84,7 @@ def candidate_text(line, kind, pattern):
             if match[0].strip():
                 yield match[0].strip()
     else:
-        for match in TOKEN.finditer(line):
-            token = match[0]
-            if 4 <= len(token) <= 64 and (
-                (any(c.isdigit() for c in token) and any(c.isalpha() for c in token))
-                or "-" in token or "_" in token
-            ):
-                yield token
+        yield from ascii_code_candidates(line)
 
 
 def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, *,

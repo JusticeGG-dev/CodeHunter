@@ -8,6 +8,7 @@ import time
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import quote
@@ -16,6 +17,7 @@ from urllib.request import Request, urlopen
 from PIL import Image
 
 from codehunter.core import Candidate, EngineRegistry, Relevance, RulesClassifier, SearchProfile, scan, settings
+from codehunter.engines import VisionOCR
 from codehunter.web import Handler, Jobs
 from tests.test_core import frames
 
@@ -24,6 +26,26 @@ CONFIG = {"kind": "intelligent", "profile": PROFILE}
 
 
 class TestSearch(unittest.TestCase):
+    def test_intelligent_search_retains_mixed_script_reread(self):
+        original = "Reward X2K7-B3LВ"  # The final letter is Cyrillic.
+        corrected = "X2K7-B3L8"
+        bounds = SimpleNamespace(origin=SimpleNamespace(x=0.25, y=0.25),
+                                 size=SimpleNamespace(width=0.5, height=0.5))
+
+        def fake_setup(ocr, level, accepts=None, *, detail=False):
+            ocr.accepts = accepts
+            ocr.request = ocr.detail_request = None
+
+        observations = [[(original, 0.8, bounds)], [(corrected, 0.8, bounds)]]
+        with (tempfile.TemporaryDirectory() as tmp, frames([("red", 0)]),
+              patch.object(VisionOCR, "__init__", fake_setup),
+              patch.object(VisionOCR, "observations", side_effect=observations)):
+            result = scan(None, tmp, CONFIG)
+
+        self.assertIn(original, {row["text"] for row in result["detections"]})
+        self.assertEqual(result["search"]["results"][0]["text"], corrected)
+        self.assertEqual(result["search"]["results"][0]["reasons"], ["example"])
+
     def test_rules_rank_exact_examples_shape_description_and_context(self):
         classifier = RulesClassifier(SearchProfile.from_mapping(PROFILE))
         example = classifier.score(Candidate("x2k7-b3l8"))

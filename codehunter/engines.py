@@ -9,6 +9,7 @@ from typing import Protocol
 from PIL import Image
 
 _VISION_SETUP = Lock()
+_ASCII_CODE_TOKEN = re.compile(r"(?<![\w-])[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*(?![\w-])")
 
 
 @dataclass(frozen=True)
@@ -104,8 +105,12 @@ class TextEngine:
 
 class VisionCodeEngine(TextEngine):
     def __init__(self, config, candidates, ocr_factory=None):
+        # Intelligent Search keeps every line. Use the original code matcher
+        # to decide whether a mixed-script read needs a Vision crop.
+        reread_candidates = ascii_code_candidates if config["kind"] == "intelligent" else candidates
+
         def accepts(line):
-            return next(candidates(line), None) is not None
+            return next(reread_candidates(line), None) is not None
 
         ocr = (ocr_factory(config["level"]) if ocr_factory else
                VisionOCR(config["level"], accepts if config["kind"] != "text" else None,
@@ -238,6 +243,16 @@ def default_registry():
     registry.register("paddle", lambda config, values: TextEngine(config, values, PaddleOCR()),
                       reusable=True, max_workers=1)
     return registry
+
+
+def ascii_code_candidates(line):
+    for match in _ASCII_CODE_TOKEN.finditer(line):
+        token = match[0]
+        if 4 <= len(token) <= 64 and (
+            (any(c.isdigit() for c in token) and any(c.isalpha() for c in token))
+            or "-" in token or "_" in token
+        ):
+            yield token
 
 
 def mixed_code(line):
