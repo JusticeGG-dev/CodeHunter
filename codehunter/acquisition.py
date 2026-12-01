@@ -108,6 +108,7 @@ class HTTPSMedia:
         self.checkpoint = checkpoint
         self.opener = urllib.request.build_opener(HTTPSRedirects())
         self.response = None
+        self.content_type = None
         self.total = self.end = None
         self.position = self.cursor = 0
         self.ranges = False
@@ -182,6 +183,8 @@ class HTTPSMedia:
                 self.validators[name] = value
         if total is not None and not 0 <= total <= MAX_SOURCE:
             raise SourceError("El vídeo supera el límite de 8 GiB.")
+        if response.headers.get("Content-Type"):
+            self.content_type = response.headers.get_content_type()
         self.total = total
         self.cursor = offset
 

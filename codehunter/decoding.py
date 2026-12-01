@@ -11,6 +11,10 @@ FORMATS = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,mpeg,flv,ogg,asf"
 INPUT_OPTIONS = {"protocol_whitelist": "file", "format_whitelist": FORMATS}
 
 
+class DecodeError(ValueError):
+    """The selected input could not provide playable video frames."""
+
+
 @dataclass
 class Video:
     frames: Iterator[av.VideoFrame]
@@ -26,7 +30,7 @@ def decoded_video(source, checkpoint):
         with av.open(os.fspath(source) if local else source, options=INPUT_OPTIONS) as container:
             stream = next((s for s in container.streams.video if not s.disposition & s.disposition.attached_pic), None)
             if stream is None:
-                raise ValueError("El origen no contiene una pista de vídeo reproducible.")
+                raise DecodeError("El origen no contiene una pista de vídeo reproducible.")
             stream.codec_context.thread_count = 2
             duration = round(container.duration / 1000) if container.duration is not None else None
             origin = Fraction(container.start_time, av.time_base) if container.start_time is not None else None
@@ -35,12 +39,12 @@ def decoded_video(source, checkpoint):
                 for frame in container.decode(stream):
                     checkpoint()
                     if not local and frame.is_corrupt:
-                        raise ValueError("FFmpeg detectó un fotograma dañado en el streaming.")
+                        raise DecodeError("FFmpeg detectó un fotograma dañado en el streaming.")
                     yield frame
 
             yield Video(frames(), stream.index, duration, origin)
     except av.FFmpegError as error:
-        raise ValueError("FFmpeg no pudo leer el vídeo completo con este modo de adquisición.") from error
+        raise DecodeError("FFmpeg no pudo leer el vídeo completo con este modo de adquisición.") from error
 
 
 def display_image(frame):
