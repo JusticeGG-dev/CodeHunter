@@ -46,6 +46,10 @@ print(result["metrics"], result["detections"])
 
 Exhaustive mode with reuse disabled calls OCR for each decoded frame. Exact-pixel reuse is opt-in and keeps each frame's position and sample count. Lossless PNGs retain the full decoded frame in display orientation, including detections on exhaustive frames that lack a timestamp. Streaming retains evidence and metadata without saving a full source file. Use HTTPS sources you are authorized to analyze. Live streams, DRM-protected media, adaptive manifests and interactive logins are outside this Alpha.
 
+## Wave 1 development preview
+
+Intelligent Search adds reusable profiles, examples from text or images, grouped appearances and a separate relevance score. This branch is based on the public v0.3.0 Alpha. [Usage and classifier API](docs/intelligent-search.md) · [Reproducible benchmark](docs/validacion-wave-1.md)
+
 ## License
 
 [MIT](LICENSE). The included evaluation MP4s are synthetic fixtures generated for CodeHunter. External tools and models are installed separately under their own licenses.

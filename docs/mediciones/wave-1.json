@@ -1,0 +1,1677 @@
+{
+  "alpha": "506b7ec4f4a39ded61bcfface2af1c299a8fc64d",
+  "host": "macOS-27.0-arm64-arm-64bit",
+  "python": "3.12.13",
+  "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "dependencies": {
+    "av": "19.0.2",
+    "Pillow": "13.0.0",
+    "pyobjc-framework-Vision": "13.1"
+  },
+  "versions": {
+    "alpha": {
+      "mode": "all",
+      "kind": "unknown",
+      "engines": "vision",
+      "level": "accurate"
+    },
+    "wave1": {
+      "mode": "all",
+      "kind": "intelligent",
+      "engines": "vision",
+      "level": "accurate",
+      "profile": {
+        "description": "Reward code",
+        "examples": [
+          "X2K7-B3L8",
+          "J4P9-R5N2"
+        ]
+      }
+    }
+  },
+  "validation": {
+    "validation-short": {
+      "video_sha256": "ab0cadce8780bd54fa9fd70ba955f3615fa798ae2be43f42bba275228df8928a",
+      "budget": 10,
+      "alpha": {
+        "metrics": {
+          "seconds": 2.929630875121802,
+          "frames_per_second": 24.576475013087283,
+          "ocr_frames_per_second": 24.576475013087283,
+          "process_peak_rss_bytes": 136232960,
+          "evidence_bytes": 745326,
+          "evidence_images": 10
+        },
+        "frames": 72,
+        "full": {
+          "unique": {
+            "tp": 6,
+            "fp": 10,
+            "fn": 1,
+            "candidates": 16,
+            "precision": 0.375,
+            "recall": 0.8571
+          },
+          "appearances": {
+            "tp": 6,
+            "fp": 10,
+            "fn": 2,
+            "candidates": 16,
+            "precision": 0.375,
+            "recall": 0.75
+          },
+          "ranks": {
+            "R3V5-L9C9": 5,
+            "W4T5-F6E5": 6,
+            "C3B4-U2P8": 8,
+            "E8Z5-W4C6": 13,
+            "V7H6-U2T4": 14,
+            "Y4U8-J2P5": 15
+          },
+          "missed": [
+            {
+              "text": "P7U6-J8E3",
+              "first_frame": 24,
+              "frames": 1,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                309,
+                213
+              ]
+            },
+            {
+              "text": "R3V5-L9C9",
+              "first_frame": 65,
+              "frames": 3,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                172,
+                250
+              ]
+            }
+          ]
+        },
+        "top": {
+          "unique": {
+            "tp": 3,
+            "fp": 7,
+            "fn": 4,
+            "candidates": 10,
+            "precision": 0.3,
+            "recall": 0.4286
+          },
+          "appearances": {
+            "tp": 3,
+            "fp": 7,
+            "fn": 5,
+            "candidates": 10,
+            "precision": 0.3,
+            "recall": 0.375
+          },
+          "ranks": {
+            "R3V5-L9C9": 5,
+            "W4T5-F6E5": 6,
+            "C3B4-U2P8": 8
+          },
+          "missed": [
+            {
+              "text": "P7U6-J8E3",
+              "first_frame": 24,
+              "frames": 1,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                309,
+                213
+              ]
+            },
+            {
+              "text": "E8Z5-W4C6",
+              "first_frame": 40,
+              "frames": 1,
+              "font_px": 25,
+              "blur_px": 0,
+              "low_contrast": false,
+              "position": [
+                172,
+                213
+              ]
+            },
+            {
+              "text": "V7H6-U2T4",
+              "first_frame": 49,
+              "frames": 2,
+              "font_px": 27,
+              "blur_px": 0,
+              "low_contrast": false,
+              "position": [
+                309,
+                250
+              ]
+            },
+            {
+              "text": "Y4U8-J2P5",
+              "first_frame": 56,
+              "frames": 1,
+              "font_px": 21,
+              "blur_px": 0.6,
+              "low_contrast": false,
+              "position": [
+                35,
+                213
+              ]
+            },
+            {
+              "text": "R3V5-L9C9",
+              "first_frame": 65,
+              "frames": 3,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                172,
+                250
+              ]
+            }
+          ]
+        }
+      },
+      "alpha_original_top": {
+        "unique": {
+          "tp": 3,
+          "fp": 7,
+          "fn": 4,
+          "candidates": 10,
+          "precision": 0.3,
+          "recall": 0.4286
+        },
+        "appearances": {
+          "tp": 3,
+          "fp": 7,
+          "fn": 5,
+          "candidates": 10,
+          "precision": 0.3,
+          "recall": 0.375
+        },
+        "ranks": {
+          "R3V5-L9C9": 5,
+          "W4T5-F6E5": 6,
+          "C3B4-U2P8": 8
+        },
+        "missed": [
+          {
+            "text": "P7U6-J8E3",
+            "first_frame": 24,
+            "frames": 1,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              309,
+              213
+            ]
+          },
+          {
+            "text": "E8Z5-W4C6",
+            "first_frame": 40,
+            "frames": 1,
+            "font_px": 25,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              172,
+              213
+            ]
+          },
+          {
+            "text": "V7H6-U2T4",
+            "first_frame": 49,
+            "frames": 2,
+            "font_px": 27,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              309,
+              250
+            ]
+          },
+          {
+            "text": "Y4U8-J2P5",
+            "first_frame": 56,
+            "frames": 1,
+            "font_px": 21,
+            "blur_px": 0.6,
+            "low_contrast": false,
+            "position": [
+              35,
+              213
+            ]
+          },
+          {
+            "text": "R3V5-L9C9",
+            "first_frame": 65,
+            "frames": 3,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              172,
+              250
+            ]
+          }
+        ]
+      },
+      "wave1": {
+        "metrics": {
+          "seconds": 2.993250000057742,
+          "frames_per_second": 24.05412177352746,
+          "ocr_frames_per_second": 24.05412177352746,
+          "process_peak_rss_bytes": 133349376,
+          "evidence_bytes": 962959,
+          "evidence_images": 13
+        },
+        "frames": 72,
+        "full": {
+          "unique": {
+            "tp": 6,
+            "fp": 35,
+            "fn": 1,
+            "candidates": 41,
+            "precision": 0.1463,
+            "recall": 0.8571
+          },
+          "appearances": {
+            "tp": 6,
+            "fp": 50,
+            "fn": 2,
+            "candidates": 56,
+            "precision": 0.1071,
+            "recall": 0.75
+          },
+          "ranks": {
+            "R3V5-L9C9": 1,
+            "W4T5-F6E5": 2,
+            "C3B4-U2P8": 3,
+            "E8Z5-W4C6": 4,
+            "V7H6-U2T4": 5,
+            "Y4U8-J2P5": 6
+          },
+          "missed": [
+            {
+              "text": "P7U6-J8E3",
+              "first_frame": 24,
+              "frames": 1,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                309,
+                213
+              ]
+            },
+            {
+              "text": "R3V5-L9C9",
+              "first_frame": 65,
+              "frames": 3,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                172,
+                250
+              ]
+            }
+          ]
+        },
+        "top": {
+          "unique": {
+            "tp": 6,
+            "fp": 4,
+            "fn": 1,
+            "candidates": 10,
+            "precision": 0.6,
+            "recall": 0.8571
+          },
+          "appearances": {
+            "tp": 6,
+            "fp": 10,
+            "fn": 2,
+            "candidates": 16,
+            "precision": 0.375,
+            "recall": 0.75
+          },
+          "ranks": {
+            "R3V5-L9C9": 1,
+            "W4T5-F6E5": 2,
+            "C3B4-U2P8": 3,
+            "E8Z5-W4C6": 4,
+            "V7H6-U2T4": 5,
+            "Y4U8-J2P5": 6
+          },
+          "missed": [
+            {
+              "text": "P7U6-J8E3",
+              "first_frame": 24,
+              "frames": 1,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                309,
+                213
+              ]
+            },
+            {
+              "text": "R3V5-L9C9",
+              "first_frame": 65,
+              "frames": 3,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                172,
+                250
+              ]
+            }
+          ]
+        }
+      },
+      "wave1_chronological_top": {
+        "unique": {
+          "tp": 0,
+          "fp": 10,
+          "fn": 7,
+          "candidates": 10,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "appearances": {
+          "tp": 0,
+          "fp": 16,
+          "fn": 8,
+          "candidates": 16,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "ranks": {},
+        "missed": [
+          {
+            "text": "R3V5-L9C9",
+            "first_frame": 8,
+            "frames": 1,
+            "font_px": 27,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              35,
+              213
+            ]
+          },
+          {
+            "text": "W4T5-F6E5",
+            "first_frame": 17,
+            "frames": 2,
+            "font_px": 21,
+            "blur_px": 0.6,
+            "low_contrast": false,
+            "position": [
+              172,
+              250
+            ]
+          },
+          {
+            "text": "P7U6-J8E3",
+            "first_frame": 24,
+            "frames": 1,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              309,
+              213
+            ]
+          },
+          {
+            "text": "C3B4-U2P8",
+            "first_frame": 33,
+            "frames": 3,
+            "font_px": 17,
+            "blur_px": 0.8,
+            "low_contrast": true,
+            "position": [
+              35,
+              250
+            ]
+          },
+          {
+            "text": "E8Z5-W4C6",
+            "first_frame": 40,
+            "frames": 1,
+            "font_px": 25,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              172,
+              213
+            ]
+          },
+          {
+            "text": "V7H6-U2T4",
+            "first_frame": 49,
+            "frames": 2,
+            "font_px": 27,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              309,
+              250
+            ]
+          },
+          {
+            "text": "Y4U8-J2P5",
+            "first_frame": 56,
+            "frames": 1,
+            "font_px": 21,
+            "blur_px": 0.6,
+            "low_contrast": false,
+            "position": [
+              35,
+              213
+            ]
+          },
+          {
+            "text": "R3V5-L9C9",
+            "first_frame": 65,
+            "frames": 3,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              172,
+              250
+            ]
+          }
+        ]
+      },
+      "rules_representative_top": {
+        "unique": {
+          "tp": 6,
+          "fp": 4,
+          "fn": 1,
+          "candidates": 10,
+          "precision": 0.6,
+          "recall": 0.8571
+        },
+        "appearances": {
+          "tp": 6,
+          "fp": 10,
+          "fn": 2,
+          "candidates": 16,
+          "precision": 0.375,
+          "recall": 0.75
+        },
+        "ranks": {
+          "R3V5-L9C9": 1,
+          "W4T5-F6E5": 2,
+          "C3B4-U2P8": 3,
+          "E8Z5-W4C6": 4,
+          "V7H6-U2T4": 5,
+          "Y4U8-J2P5": 6
+        },
+        "missed": [
+          {
+            "text": "P7U6-J8E3",
+            "first_frame": 24,
+            "frames": 1,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              309,
+              213
+            ]
+          },
+          {
+            "text": "R3V5-L9C9",
+            "first_frame": 65,
+            "frames": 3,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              172,
+              250
+            ]
+          }
+        ]
+      },
+      "model_representative_top": {
+        "unique": {
+          "tp": 6,
+          "fp": 4,
+          "fn": 1,
+          "candidates": 10,
+          "precision": 0.6,
+          "recall": 0.8571
+        },
+        "appearances": {
+          "tp": 6,
+          "fp": 4,
+          "fn": 2,
+          "candidates": 10,
+          "precision": 0.6,
+          "recall": 0.75
+        },
+        "ranks": {
+          "R3V5-L9C9": 1,
+          "W4T5-F6E5": 2,
+          "C3B4-U2P8": 3,
+          "E8Z5-W4C6": 4,
+          "V7H6-U2T4": 5,
+          "Y4U8-J2P5": 6
+        },
+        "missed": [
+          {
+            "text": "P7U6-J8E3",
+            "first_frame": 24,
+            "frames": 1,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              309,
+              213
+            ]
+          },
+          {
+            "text": "R3V5-L9C9",
+            "first_frame": 65,
+            "frames": 3,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              172,
+              250
+            ]
+          }
+        ]
+      },
+      "wave1_detail": {
+        "metrics": {
+          "seconds": 13.824252916965634,
+          "frames_per_second": 5.208238046024096,
+          "ocr_frames_per_second": 5.208238046024096,
+          "process_peak_rss_bytes": 138051584,
+          "evidence_bytes": 1167706,
+          "evidence_images": 16
+        },
+        "frames": 72,
+        "full": {
+          "unique": {
+            "tp": 6,
+            "fp": 75,
+            "fn": 1,
+            "candidates": 81,
+            "precision": 0.0741,
+            "recall": 0.8571
+          },
+          "appearances": {
+            "tp": 7,
+            "fp": 90,
+            "fn": 1,
+            "candidates": 97,
+            "precision": 0.0722,
+            "recall": 0.875
+          },
+          "ranks": {
+            "R3V5-L9C9": 1,
+            "W4T5-F6E5": 2,
+            "C3B4-U2P8": 3,
+            "E8Z5-W4C6": 4,
+            "V7H6-U2T4": 5,
+            "Y4U8-J2P5": 6
+          },
+          "missed": [
+            {
+              "text": "P7U6-J8E3",
+              "first_frame": 24,
+              "frames": 1,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                309,
+                213
+              ]
+            }
+          ]
+        },
+        "top": {
+          "unique": {
+            "tp": 6,
+            "fp": 4,
+            "fn": 1,
+            "candidates": 10,
+            "precision": 0.6,
+            "recall": 0.8571
+          },
+          "appearances": {
+            "tp": 7,
+            "fp": 11,
+            "fn": 1,
+            "candidates": 18,
+            "precision": 0.3889,
+            "recall": 0.875
+          },
+          "ranks": {
+            "R3V5-L9C9": 1,
+            "W4T5-F6E5": 2,
+            "C3B4-U2P8": 3,
+            "E8Z5-W4C6": 4,
+            "V7H6-U2T4": 5,
+            "Y4U8-J2P5": 6
+          },
+          "missed": [
+            {
+              "text": "P7U6-J8E3",
+              "first_frame": 24,
+              "frames": 1,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                309,
+                213
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "validation-long": {
+      "video_sha256": "964d4de5214156cee20b66b6034d3c65299bf8a61336adf14f805cafa9ce3ea6",
+      "budget": 20,
+      "alpha": {
+        "metrics": {
+          "seconds": 25.209821416065097,
+          "frames_per_second": 28.560297517267458,
+          "ocr_frames_per_second": 28.560297517267458,
+          "process_peak_rss_bytes": 134266880,
+          "evidence_bytes": 5839909,
+          "evidence_images": 79
+        },
+        "frames": 720,
+        "full": {
+          "unique": {
+            "tp": 12,
+            "fp": 243,
+            "fn": 2,
+            "candidates": 255,
+            "precision": 0.0471,
+            "recall": 0.8571
+          },
+          "appearances": {
+            "tp": 13,
+            "fp": 246,
+            "fn": 2,
+            "candidates": 259,
+            "precision": 0.0502,
+            "recall": 0.8667
+          },
+          "ranks": {
+            "K4C7-X2X9": 17,
+            "E2R5-T2K6": 34,
+            "J9G2-Z5Y4": 68,
+            "E4K5-Z8Q8": 81,
+            "W5C6-H4E2": 98,
+            "H9W2-G7T3": 115,
+            "G5Y9-A4K6": 132,
+            "Z4F5-B7A5": 145,
+            "M6X9-D5Y3": 162,
+            "N9U6-K7T9": 180,
+            "F9B4-V4D4": 197,
+            "E9K3-M3J5": 227
+          },
+          "missed": [
+            {
+              "text": "J7F4-J3L5",
+              "first_frame": 135,
+              "frames": 1,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                309,
+                213
+              ]
+            },
+            {
+              "text": "H5F9-P2H6",
+              "first_frame": 585,
+              "frames": 1,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                35,
+                213
+              ]
+            }
+          ]
+        },
+        "top": {
+          "unique": {
+            "tp": 1,
+            "fp": 19,
+            "fn": 13,
+            "candidates": 20,
+            "precision": 0.05,
+            "recall": 0.0714
+          },
+          "appearances": {
+            "tp": 2,
+            "fp": 19,
+            "fn": 13,
+            "candidates": 21,
+            "precision": 0.0952,
+            "recall": 0.1333
+          },
+          "ranks": {
+            "K4C7-X2X9": 17
+          },
+          "missed": [
+            {
+              "text": "E2R5-T2K6",
+              "first_frame": 91,
+              "frames": 2,
+              "font_px": 21,
+              "blur_px": 0.6,
+              "low_contrast": false,
+              "position": [
+                172,
+                250
+              ]
+            },
+            {
+              "text": "J7F4-J3L5",
+              "first_frame": 135,
+              "frames": 1,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                309,
+                213
+              ]
+            },
+            {
+              "text": "J9G2-Z5Y4",
+              "first_frame": 181,
+              "frames": 3,
+              "font_px": 17,
+              "blur_px": 0.8,
+              "low_contrast": true,
+              "position": [
+                35,
+                250
+              ]
+            },
+            {
+              "text": "E4K5-Z8Q8",
+              "first_frame": 225,
+              "frames": 1,
+              "font_px": 25,
+              "blur_px": 0,
+              "low_contrast": false,
+              "position": [
+                172,
+                213
+              ]
+            },
+            {
+              "text": "W5C6-H4E2",
+              "first_frame": 271,
+              "frames": 2,
+              "font_px": 27,
+              "blur_px": 0,
+              "low_contrast": false,
+              "position": [
+                309,
+                250
+              ]
+            },
+            {
+              "text": "H9W2-G7T3",
+              "first_frame": 315,
+              "frames": 1,
+              "font_px": 21,
+              "blur_px": 0.6,
+              "low_contrast": false,
+              "position": [
+                35,
+                213
+              ]
+            },
+            {
+              "text": "G5Y9-A4K6",
+              "first_frame": 361,
+              "frames": 3,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                172,
+                250
+              ]
+            },
+            {
+              "text": "Z4F5-B7A5",
+              "first_frame": 405,
+              "frames": 1,
+              "font_px": 17,
+              "blur_px": 0.8,
+              "low_contrast": true,
+              "position": [
+                309,
+                213
+              ]
+            },
+            {
+              "text": "M6X9-D5Y3",
+              "first_frame": 451,
+              "frames": 2,
+              "font_px": 25,
+              "blur_px": 0,
+              "low_contrast": false,
+              "position": [
+                35,
+                250
+              ]
+            },
+            {
+              "text": "N9U6-K7T9",
+              "first_frame": 495,
+              "frames": 1,
+              "font_px": 27,
+              "blur_px": 0,
+              "low_contrast": false,
+              "position": [
+                172,
+                213
+              ]
+            },
+            {
+              "text": "F9B4-V4D4",
+              "first_frame": 541,
+              "frames": 3,
+              "font_px": 21,
+              "blur_px": 0.6,
+              "low_contrast": false,
+              "position": [
+                309,
+                250
+              ]
+            },
+            {
+              "text": "H5F9-P2H6",
+              "first_frame": 585,
+              "frames": 1,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                35,
+                213
+              ]
+            },
+            {
+              "text": "E9K3-M3J5",
+              "first_frame": 631,
+              "frames": 2,
+              "font_px": 17,
+              "blur_px": 0.8,
+              "low_contrast": true,
+              "position": [
+                172,
+                250
+              ]
+            }
+          ]
+        }
+      },
+      "alpha_original_top": {
+        "unique": {
+          "tp": 1,
+          "fp": 19,
+          "fn": 13,
+          "candidates": 20,
+          "precision": 0.05,
+          "recall": 0.0714
+        },
+        "appearances": {
+          "tp": 1,
+          "fp": 19,
+          "fn": 14,
+          "candidates": 20,
+          "precision": 0.05,
+          "recall": 0.0667
+        },
+        "ranks": {
+          "K4C7-X2X9": 17
+        },
+        "missed": [
+          {
+            "text": "E2R5-T2K6",
+            "first_frame": 91,
+            "frames": 2,
+            "font_px": 21,
+            "blur_px": 0.6,
+            "low_contrast": false,
+            "position": [
+              172,
+              250
+            ]
+          },
+          {
+            "text": "J7F4-J3L5",
+            "first_frame": 135,
+            "frames": 1,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              309,
+              213
+            ]
+          },
+          {
+            "text": "J9G2-Z5Y4",
+            "first_frame": 181,
+            "frames": 3,
+            "font_px": 17,
+            "blur_px": 0.8,
+            "low_contrast": true,
+            "position": [
+              35,
+              250
+            ]
+          },
+          {
+            "text": "E4K5-Z8Q8",
+            "first_frame": 225,
+            "frames": 1,
+            "font_px": 25,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              172,
+              213
+            ]
+          },
+          {
+            "text": "W5C6-H4E2",
+            "first_frame": 271,
+            "frames": 2,
+            "font_px": 27,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              309,
+              250
+            ]
+          },
+          {
+            "text": "H9W2-G7T3",
+            "first_frame": 315,
+            "frames": 1,
+            "font_px": 21,
+            "blur_px": 0.6,
+            "low_contrast": false,
+            "position": [
+              35,
+              213
+            ]
+          },
+          {
+            "text": "G5Y9-A4K6",
+            "first_frame": 361,
+            "frames": 3,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              172,
+              250
+            ]
+          },
+          {
+            "text": "Z4F5-B7A5",
+            "first_frame": 405,
+            "frames": 1,
+            "font_px": 17,
+            "blur_px": 0.8,
+            "low_contrast": true,
+            "position": [
+              309,
+              213
+            ]
+          },
+          {
+            "text": "M6X9-D5Y3",
+            "first_frame": 451,
+            "frames": 2,
+            "font_px": 25,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              35,
+              250
+            ]
+          },
+          {
+            "text": "N9U6-K7T9",
+            "first_frame": 495,
+            "frames": 1,
+            "font_px": 27,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              172,
+              213
+            ]
+          },
+          {
+            "text": "F9B4-V4D4",
+            "first_frame": 541,
+            "frames": 3,
+            "font_px": 21,
+            "blur_px": 0.6,
+            "low_contrast": false,
+            "position": [
+              309,
+              250
+            ]
+          },
+          {
+            "text": "H5F9-P2H6",
+            "first_frame": 585,
+            "frames": 1,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              35,
+              213
+            ]
+          },
+          {
+            "text": "E9K3-M3J5",
+            "first_frame": 631,
+            "frames": 2,
+            "font_px": 17,
+            "blur_px": 0.8,
+            "low_contrast": true,
+            "position": [
+              172,
+              250
+            ]
+          },
+          {
+            "text": "K4C7-X2X9",
+            "first_frame": 675,
+            "frames": 1,
+            "font_px": 25,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              309,
+              213
+            ]
+          }
+        ]
+      },
+      "wave1": {
+        "metrics": {
+          "seconds": 25.92570229107514,
+          "frames_per_second": 27.771668127495943,
+          "ocr_frames_per_second": 27.771668127495943,
+          "process_peak_rss_bytes": 138657792,
+          "evidence_bytes": 9782744,
+          "evidence_images": 133
+        },
+        "frames": 720,
+        "full": {
+          "unique": {
+            "tp": 12,
+            "fp": 507,
+            "fn": 2,
+            "candidates": 519,
+            "precision": 0.0231,
+            "recall": 0.8571
+          },
+          "appearances": {
+            "tp": 13,
+            "fp": 652,
+            "fn": 2,
+            "candidates": 665,
+            "precision": 0.0195,
+            "recall": 0.8667
+          },
+          "ranks": {
+            "K4C7-X2X9": 1,
+            "E2R5-T2K6": 2,
+            "J9G2-Z5Y4": 3,
+            "E4K5-Z8Q8": 4,
+            "W5C6-H4E2": 5,
+            "H9W2-G7T3": 6,
+            "G5Y9-A4K6": 7,
+            "Z4F5-B7A5": 8,
+            "M6X9-D5Y3": 9,
+            "N9U6-K7T9": 10,
+            "F9B4-V4D4": 11,
+            "E9K3-M3J5": 13
+          },
+          "missed": [
+            {
+              "text": "J7F4-J3L5",
+              "first_frame": 135,
+              "frames": 1,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                309,
+                213
+              ]
+            },
+            {
+              "text": "H5F9-P2H6",
+              "first_frame": 585,
+              "frames": 1,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                35,
+                213
+              ]
+            }
+          ]
+        },
+        "top": {
+          "unique": {
+            "tp": 12,
+            "fp": 8,
+            "fn": 2,
+            "candidates": 20,
+            "precision": 0.6,
+            "recall": 0.8571
+          },
+          "appearances": {
+            "tp": 13,
+            "fp": 21,
+            "fn": 2,
+            "candidates": 34,
+            "precision": 0.3824,
+            "recall": 0.8667
+          },
+          "ranks": {
+            "K4C7-X2X9": 1,
+            "E2R5-T2K6": 2,
+            "J9G2-Z5Y4": 3,
+            "E4K5-Z8Q8": 4,
+            "W5C6-H4E2": 5,
+            "H9W2-G7T3": 6,
+            "G5Y9-A4K6": 7,
+            "Z4F5-B7A5": 8,
+            "M6X9-D5Y3": 9,
+            "N9U6-K7T9": 10,
+            "F9B4-V4D4": 11,
+            "E9K3-M3J5": 13
+          },
+          "missed": [
+            {
+              "text": "J7F4-J3L5",
+              "first_frame": 135,
+              "frames": 1,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                309,
+                213
+              ]
+            },
+            {
+              "text": "H5F9-P2H6",
+              "first_frame": 585,
+              "frames": 1,
+              "font_px": 13,
+              "blur_px": 1.0,
+              "low_contrast": true,
+              "position": [
+                35,
+                213
+              ]
+            }
+          ]
+        }
+      },
+      "wave1_chronological_top": {
+        "unique": {
+          "tp": 0,
+          "fp": 20,
+          "fn": 14,
+          "candidates": 20,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "appearances": {
+          "tp": 0,
+          "fp": 62,
+          "fn": 15,
+          "candidates": 62,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "ranks": {},
+        "missed": [
+          {
+            "text": "K4C7-X2X9",
+            "first_frame": 45,
+            "frames": 1,
+            "font_px": 27,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              35,
+              213
+            ]
+          },
+          {
+            "text": "E2R5-T2K6",
+            "first_frame": 91,
+            "frames": 2,
+            "font_px": 21,
+            "blur_px": 0.6,
+            "low_contrast": false,
+            "position": [
+              172,
+              250
+            ]
+          },
+          {
+            "text": "J7F4-J3L5",
+            "first_frame": 135,
+            "frames": 1,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              309,
+              213
+            ]
+          },
+          {
+            "text": "J9G2-Z5Y4",
+            "first_frame": 181,
+            "frames": 3,
+            "font_px": 17,
+            "blur_px": 0.8,
+            "low_contrast": true,
+            "position": [
+              35,
+              250
+            ]
+          },
+          {
+            "text": "E4K5-Z8Q8",
+            "first_frame": 225,
+            "frames": 1,
+            "font_px": 25,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              172,
+              213
+            ]
+          },
+          {
+            "text": "W5C6-H4E2",
+            "first_frame": 271,
+            "frames": 2,
+            "font_px": 27,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              309,
+              250
+            ]
+          },
+          {
+            "text": "H9W2-G7T3",
+            "first_frame": 315,
+            "frames": 1,
+            "font_px": 21,
+            "blur_px": 0.6,
+            "low_contrast": false,
+            "position": [
+              35,
+              213
+            ]
+          },
+          {
+            "text": "G5Y9-A4K6",
+            "first_frame": 361,
+            "frames": 3,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              172,
+              250
+            ]
+          },
+          {
+            "text": "Z4F5-B7A5",
+            "first_frame": 405,
+            "frames": 1,
+            "font_px": 17,
+            "blur_px": 0.8,
+            "low_contrast": true,
+            "position": [
+              309,
+              213
+            ]
+          },
+          {
+            "text": "M6X9-D5Y3",
+            "first_frame": 451,
+            "frames": 2,
+            "font_px": 25,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              35,
+              250
+            ]
+          },
+          {
+            "text": "N9U6-K7T9",
+            "first_frame": 495,
+            "frames": 1,
+            "font_px": 27,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              172,
+              213
+            ]
+          },
+          {
+            "text": "F9B4-V4D4",
+            "first_frame": 541,
+            "frames": 3,
+            "font_px": 21,
+            "blur_px": 0.6,
+            "low_contrast": false,
+            "position": [
+              309,
+              250
+            ]
+          },
+          {
+            "text": "H5F9-P2H6",
+            "first_frame": 585,
+            "frames": 1,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              35,
+              213
+            ]
+          },
+          {
+            "text": "E9K3-M3J5",
+            "first_frame": 631,
+            "frames": 2,
+            "font_px": 17,
+            "blur_px": 0.8,
+            "low_contrast": true,
+            "position": [
+              172,
+              250
+            ]
+          },
+          {
+            "text": "K4C7-X2X9",
+            "first_frame": 675,
+            "frames": 1,
+            "font_px": 25,
+            "blur_px": 0,
+            "low_contrast": false,
+            "position": [
+              309,
+              213
+            ]
+          }
+        ]
+      },
+      "rules_representative_top": {
+        "unique": {
+          "tp": 12,
+          "fp": 8,
+          "fn": 2,
+          "candidates": 20,
+          "precision": 0.6,
+          "recall": 0.8571
+        },
+        "appearances": {
+          "tp": 13,
+          "fp": 21,
+          "fn": 2,
+          "candidates": 34,
+          "precision": 0.3824,
+          "recall": 0.8667
+        },
+        "ranks": {
+          "K4C7-X2X9": 1,
+          "E2R5-T2K6": 2,
+          "J9G2-Z5Y4": 3,
+          "E4K5-Z8Q8": 4,
+          "W5C6-H4E2": 5,
+          "H9W2-G7T3": 6,
+          "G5Y9-A4K6": 7,
+          "Z4F5-B7A5": 8,
+          "M6X9-D5Y3": 9,
+          "N9U6-K7T9": 10,
+          "F9B4-V4D4": 11,
+          "E9K3-M3J5": 13
+        },
+        "missed": [
+          {
+            "text": "J7F4-J3L5",
+            "first_frame": 135,
+            "frames": 1,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              309,
+              213
+            ]
+          },
+          {
+            "text": "H5F9-P2H6",
+            "first_frame": 585,
+            "frames": 1,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              35,
+              213
+            ]
+          }
+        ]
+      },
+      "model_representative_top": {
+        "unique": {
+          "tp": 12,
+          "fp": 8,
+          "fn": 2,
+          "candidates": 20,
+          "precision": 0.6,
+          "recall": 0.8571
+        },
+        "appearances": {
+          "tp": 13,
+          "fp": 8,
+          "fn": 2,
+          "candidates": 21,
+          "precision": 0.619,
+          "recall": 0.8667
+        },
+        "ranks": {
+          "K4C7-X2X9": 1,
+          "E2R5-T2K6": 2,
+          "J9G2-Z5Y4": 3,
+          "E4K5-Z8Q8": 4,
+          "W5C6-H4E2": 5,
+          "H9W2-G7T3": 6,
+          "G5Y9-A4K6": 7,
+          "Z4F5-B7A5": 8,
+          "M6X9-D5Y3": 9,
+          "N9U6-K7T9": 10,
+          "F9B4-V4D4": 11,
+          "E9K3-M3J5": 13
+        },
+        "missed": [
+          {
+            "text": "J7F4-J3L5",
+            "first_frame": 135,
+            "frames": 1,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              309,
+              213
+            ]
+          },
+          {
+            "text": "H5F9-P2H6",
+            "first_frame": 585,
+            "frames": 1,
+            "font_px": 13,
+            "blur_px": 1.0,
+            "low_contrast": true,
+            "position": [
+              35,
+              213
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "tuning": {
+    "video_sha256": "fd3beb2e446b317941da094999b2b00d1883c029bf57379c8763cc66424dcacd",
+    "metrics": {
+      "seconds": 3.0075941670220345,
+      "frames_per_second": 21.279466725183045,
+      "ocr_frames_per_second": 21.279466725183045,
+      "process_peak_rss_bytes": 125026304,
+      "evidence_bytes": 1489073,
+      "evidence_images": 20
+    },
+    "frames": 64,
+    "full": {
+      "unique": {
+        "tp": 4,
+        "fp": 37,
+        "fn": 1,
+        "candidates": 41,
+        "precision": 0.0976,
+        "recall": 0.8
+      },
+      "appearances": {
+        "tp": 5,
+        "fp": 61,
+        "fn": 1,
+        "candidates": 66,
+        "precision": 0.0758,
+        "recall": 0.8333
+      },
+      "ranks": {
+        "T4G7-B4E5": 1,
+        "W7D8-A9B9": 2,
+        "G5D5-Q8A9": 3,
+        "M8X3-M5W7": 4
+      },
+      "missed": [
+        {
+          "text": "U4X3-T5N8",
+          "first_frame": 27,
+          "frames": 1,
+          "font_px": 13,
+          "blur_px": 1.0,
+          "low_contrast": true,
+          "position": [
+            309,
+            213
+          ]
+        }
+      ]
+    },
+    "top": {
+      "unique": {
+        "tp": 4,
+        "fp": 6,
+        "fn": 1,
+        "candidates": 10,
+        "precision": 0.4,
+        "recall": 0.8
+      },
+      "appearances": {
+        "tp": 5,
+        "fp": 11,
+        "fn": 1,
+        "candidates": 16,
+        "precision": 0.3125,
+        "recall": 0.8333
+      },
+      "ranks": {
+        "T4G7-B4E5": 1,
+        "W7D8-A9B9": 2,
+        "G5D5-Q8A9": 3,
+        "M8X3-M5W7": 4
+      },
+      "missed": [
+        {
+          "text": "U4X3-T5N8",
+          "first_frame": 27,
+          "frames": 1,
+          "font_px": 13,
+          "blur_px": 1.0,
+          "low_contrast": true,
+          "position": [
+            309,
+            213
+          ]
+        }
+      ]
+    },
+    "model_training_examples": {
+      "positive": 4,
+      "negative": 40
+    }
+  }
+}
