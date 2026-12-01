@@ -7,7 +7,6 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 import unittest
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -17,6 +16,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from codehunter.scan import candidate_text, scan, settings
+from tests.job_wait import wait_for_job
 
 MEDIA = Path(__file__).parent / "media"
 VIDEO = MEDIA / "flashes-1080p.mp4"
@@ -99,14 +99,13 @@ class TestWeb(unittest.TestCase):
                         return json.load(response)
 
                 def wait_done(route):
-                    deadline = time.monotonic() + 20
-                    while time.monotonic() < deadline:
-                        state = json.loads(get(route)[1])
-                        if state["state"] == "done":
-                            return
-                        self.assertNotEqual(state["state"], "failed", state)
-                        time.sleep(0.15)
-                    self.fail("El análisis no terminó a tiempo.")
+                    timeout = int(os.environ.get("CODEHUNTER_TEST_WEB_TIMEOUT", "20"))
+                    state, phases = wait_for_job(lambda: json.loads(get(route)[1]), timeout=timeout)
+                    self.assertEqual(state["state"], "done", state)
+                    result = json.loads(get(route + "/results")[1])
+                    print(json.dumps({"analysis_seconds": result["metrics"]["seconds"], "phases": phases,
+                                      "decoded": result["decoded"], "analyzed": result["analyzed"]}))
+                    return result
 
                 config = {"mode": "2", "kind": "pattern", "pattern": "K7DX-83QP"}
                 with self.assertRaises(HTTPError) as denied:
@@ -119,8 +118,7 @@ class TestWeb(unittest.TestCase):
                 forbidden.exception.close()
                 job = post("/jobs/url", json.dumps({**config, "url": source_url, "authorized": True}).encode())
                 url_job = "/jobs/" + job["id"]
-                wait_done(url_job)
-                self.assertEqual(len(json.loads(get(url_job + "/results")[1])["detections"]), 1)
+                self.assertEqual(len(wait_done(url_job)["detections"]), 1)
 
                 with_audio = directory / "audio.mp4"
                 subprocess.run([
@@ -130,8 +128,7 @@ class TestWeb(unittest.TestCase):
                 ], check=True, capture_output=True)
                 job = post("/jobs/file?" + urlencode({**config, "name": VIDEO.name}), with_audio.read_bytes())
                 route = "/jobs/" + job["id"]
-                wait_done(route)
-                data = json.loads(get(route + "/results")[1])
+                data = wait_done(route)
                 row, = data["detections"]
                 self.assertEqual((row["text"], row["timestamp_ms"], row["status"]), ("K7DX-83QP", 0, "pending"))
                 self.assertTrue(get(route + "/frames/" + row["image"])[1].startswith(b"\x89PNG"))
