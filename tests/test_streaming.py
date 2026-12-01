@@ -267,6 +267,10 @@ class TestStreaming(unittest.TestCase):
                     app.get(f"/jobs/{stream_job}/clip/1")
                 self.assertEqual(disabled.exception.code, 422)
                 disabled.exception.close()
+                with self.assertRaises(HTTPError) as absent_source:
+                    app.get(f"/jobs/{stream_job}/video")
+                self.assertEqual(absent_source.exception.code, 404)
+                absent_source.exception.close()
                 self.check_truth(local, "truth.json", 25)
                 print(json.dumps(dict(video=VIDEO.name, local=local_stats, streaming=stream_stats,
                                       download=fetched_stats, range_requests=len(app.origin.ranges))))
