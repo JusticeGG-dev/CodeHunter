@@ -19,9 +19,9 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: b36986cf6cddbf579a0cf58af80fafa5a69f3605
+          ref: 3d59a888b40bb8ba8f56e109f0ba6c68a7d00c6a
           persist-credentials: false
-      - run: test "$(git rev-parse HEAD)" = b36986cf6cddbf579a0cf58af80fafa5a69f3605
+      - run: test "$(git rev-parse HEAD)" = 3d59a888b40bb8ba8f56e109f0ba6c68a7d00c6a
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
