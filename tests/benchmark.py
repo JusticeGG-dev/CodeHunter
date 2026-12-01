@@ -72,8 +72,9 @@ def main():
     assert {p.name for p in files} == {row["image"] for row in result["detections"]}
     write_json(args.output / "results.json", result)
     summary = {key: value for key, value in result.items() if key not in ("detections", "metrics")}
+    latency = {key: result["metrics"][key] for key in ("first_frame_seconds", "first_detection_seconds")}
     summary.update(result["metrics"], **score(result, truth, args.mode), mode=args.mode, video=video.name,
-                   reuse_cache_mib=config.get("reuse_cache_mib", 0),
+                   reuse_cache_mib=config.get("reuse_cache_mib", 0), latency=latency,
                    source_bytes=video.stat().st_size, result_bytes=(args.output / "results.json").stat().st_size)
     write_json(args.output / "benchmark.json", summary)
     print(json.dumps(summary, ensure_ascii=False))
