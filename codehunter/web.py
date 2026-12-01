@@ -56,7 +56,7 @@ def remote_decode_failure(error, media, source_type, streaming):
 
 
 class Jobs:
-    def __init__(self, root):
+    def __init__(self, root, parallel_jobs=1):
         self.root = root
         root.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.lock_file = (root / ".lock").open("a")
@@ -72,9 +72,12 @@ class Jobs:
                 state.update(state="failed", failure_phase=state["state"],
                              error="El programa se cerró antes de terminar el análisis.")
                 write_json(path, state)
-        self.executor = ThreadPoolExecutor(max_workers=1)
+        self.parallel_jobs = parallel_jobs
+        self.executor = ThreadPoolExecutor(max_workers=parallel_jobs)
         self.lifecycle = threading.Lock()
         self.active = {}
+        self.pending = {}
+        self.stopping = False
         self.review_lock = threading.Lock()
         self.clip_lock = threading.Lock()
 
@@ -102,42 +105,64 @@ class Jobs:
             shutil.rmtree(frames)
 
     def enqueue(self, directory, job, url=None, source_type="direct"):
-        event = threading.Event()
         with self.lifecycle:
-            future = self.executor.submit(self.run, directory, job, event, url, source_type)
-            self.active[job["id"]] = (event, future)
+            if self.stopping:
+                self.cancel_waiting(directory, job)
+                return
+            self.pending[job["id"]] = (directory, job, url, source_type, time.monotonic())
+            self.dispatch()
+
+    def dispatch(self):
+        """Admit jobs in arrival order while holding the lifecycle lock."""
+        while self.pending and not self.stopping and len(self.active) < self.parallel_jobs:
+            job_id = next(iter(self.pending))
+            directory, job, url, source_type, queued_at = self.pending[job_id]
+            config = job["config"]
+            exclusive = config["engines"] != ["vision"] or config["workers"] != 1
+            if self.active and (exclusive or any(running[1] for running in self.active.values())):
+                break
+            del self.pending[job_id]
+            event = threading.Event()
+            self.active[job_id] = (event, exclusive)
+            self.executor.submit(self.run, directory, job, event, url, source_type, queued_at)
 
     def status(self, directory):
         with self.lifecycle:
             job = read_json(directory / "job.json")
             active = self.active.get(job["id"])
-            if active and active[0].is_set():
+            if active and job["state"] in BUSY and active[0].is_set():
                 job["state"] = "cancelling"
             return job
 
     def cancel(self, directory):
         with self.lifecycle:
             job = read_json(directory / "job.json")
-            active = self.active.get(job["id"])
-            if active is None:
-                return job["state"]
-            event, future = active
-            event.set()
-            if future.cancel():
-                (directory / "source").unlink(missing_ok=True)
-                self.update(directory, job, state="cancelled")
-                del self.active[job["id"]]
+            if self.pending.pop(job["id"], None) is not None:
+                self.cancel_waiting(directory, job)
+                self.dispatch()
                 return "cancelled"
+            active = self.active.get(job["id"])
+            if active is None or job["state"] not in BUSY:
+                return job["state"]
+            active[0].set()
             return "cancelling"
+
+    def cancel_waiting(self, directory, job):
+        (directory / "source").unlink(missing_ok=True)
+        self.update(directory, job, state="cancelled")
 
     def shutdown(self):
         with self.lifecycle:
+            self.stopping = True
             for event, _ in self.active.values():
                 event.set()
+            for directory, job, *_ in self.pending.values():
+                self.cancel_waiting(directory, job)
+            self.pending.clear()
         self.executor.shutdown(wait=True)
         self.lock_file.close()
 
-    def run(self, directory, job, event, url, source_type):
+    def run(self, directory, job, event, url, source_type, queued_at):
         source = directory / "source"
         partial = directory / "source.part"
         media = None
@@ -165,6 +190,7 @@ class Jobs:
                 last_update = now
 
         try:
+            queue_seconds = time.monotonic() - queued_at
             checkpoint()
             if url:
                 headers = {"User-Agent": f"CodeHunter/{__version__}"}
@@ -185,13 +211,14 @@ class Jobs:
                 self.update(directory, job, state="analyzing")
                 result = scan(source, directory, job["config"], progress, checkpoint=checkpoint)
             result["metrics"]["retained_source_bytes"] = 0 if streaming else source.stat().st_size
+            result["metrics"]["queue_seconds"] = queue_seconds
+            result["metrics"]["cpu_scope"] = "process"
             with self.lifecycle:
                 checkpoint()
                 write_json(directory / "result.json", result)
                 self.update(directory, job, state="done", decoded=result["decoded"], analyzed=result["analyzed"],
                             position_ms=result["last_ms"], duration_ms=result["duration_ms"],
                             found=len(result["detections"]))
-                del self.active[job["id"]]
         except Exception as error:
             with self.lifecycle:
                 cancelled = event.is_set() or isinstance(error, Cancelled)
@@ -207,7 +234,10 @@ class Jobs:
                         if media is not None and isinstance(error, DecodeError):
                             details.update(remote_decode_failure(error, media, source_type, streaming))
                         self.update(directory, job, state="failed", failure_phase=job["state"], **details)
-                    del self.active[job["id"]]
+        finally:
+            with self.lifecycle:
+                del self.active[job["id"]]
+                self.dispatch()
 
     @staticmethod
     def result(directory):
@@ -519,6 +549,8 @@ def main():
     parser = argparse.ArgumentParser(description="CodeHunter para macOS Apple Silicon")
     parser.add_argument("--port", type=int, default=8879)
     parser.add_argument("--data", type=Path, default=Path(".codehunter"))
+    parser.add_argument("--parallel-jobs", type=int, choices=(1, 2), default=1,
+                        help="Límite experimental de trabajos Vision con un trabajador cada uno.")
     args = parser.parse_args()
     if shutil.which("ffmpeg") is None:
         parser.error("FFmpeg no está en PATH. Instálalo con brew install ffmpeg.")
@@ -528,7 +560,7 @@ def main():
         parser.error(f"No se pudo abrir el puerto local ({error}). Puedes usar --port 0.")
     with server:
         try:
-            server.jobs = Jobs(args.data.resolve())
+            server.jobs = Jobs(args.data.resolve(), parallel_jobs=args.parallel_jobs)
         except ValueError as error:
             parser.error(str(error))
         server.origin = f"http://127.0.0.1:{server.server_port}"

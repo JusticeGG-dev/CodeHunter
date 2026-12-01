@@ -116,11 +116,12 @@ def fixture_origin(directory, media):
 
 
 class App:
-    def __init__(self, origin, cert, directory):
+    def __init__(self, origin, cert, directory, parallel_jobs=1):
         self.origin = origin
         self.data = directory / "data"
         self.process = subprocess.Popen(
-            [sys.executable, "-m", "codehunter.web", "--port", "0", "--data", str(self.data)],
+            [sys.executable, "-m", "codehunter.web", "--port", "0", "--data", str(self.data),
+             "--parallel-jobs", str(parallel_jobs)],
             cwd=PROJECT, env={**os.environ, "SSL_CERT_FILE": str(cert)},
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
         )
@@ -175,9 +176,9 @@ def sha(path):
 
 class TestStreaming(unittest.TestCase):
     @contextmanager
-    def app(self, directory, media):
+    def app(self, directory, media, parallel_jobs=1):
         with fixture_origin(directory, media) as (origin, cert):
-            app = App(origin, cert, directory)
+            app = App(origin, cert, directory, parallel_jobs)
             try:
                 yield app
             finally:
@@ -338,6 +339,82 @@ class TestStreaming(unittest.TestCase):
                     self.assertEqual(row["pts"], frames[row["frame"]]["pts"])
                 print(json.dumps(dict(video=rotated.name, decoded=len(frames), detections=len(images),
                                       first_pts=frames[0]["pts"], rotation=rotation)))
+
+    def test_serial_queue_starts_waiting_job_after_active_cancellation(self):
+        source = MEDIA / "stress-720p.mp4"
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            with self.app(directory, {"/stall.mp4": source.read_bytes()}) as app:
+                reference, reference_images, _, _, _ = self.measured(
+                    app, lambda: app.local(source), saved_source=True)
+                self.assertTrue(reference["detections"])
+
+                active = app.link("/stall.mp4", acquisition="download")
+                self.assertTrue(app.origin.blocked.wait(5))
+                waiting = app.local(source)
+                self.assertEqual(app.get(f"/jobs/{waiting}")["state"], "queued")
+                self.assertEqual(app.cancel(active), "cancelling")
+                app.origin.release.set()
+                self.assertEqual(app.wait(active)[0]["state"], "cancelled")
+                self.assertEqual({path.name for path in (app.data / active).iterdir()}, {"job.json"})
+
+                completed, images, _, _, _ = self.measured(app, lambda: waiting, saved_source=True)
+                self.assertEqual(completed, reference)
+                self.assertEqual(images, reference_images)
+
+    def test_parallel_queue_admits_two_vision_jobs_and_preserves_cancelled_peer(self):
+        source = MEDIA / "stress-720p.mp4"
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            with self.app(directory, {"/stall.mp4": source.read_bytes()}, parallel_jobs=2) as app:
+                active = app.link("/stall.mp4", acquisition="download")
+                self.assertTrue(app.origin.blocked.wait(5))
+                peer = app.local(source)
+                exclusive = app.local(source, workers=2)
+                self.assertEqual(app.get(f"/jobs/{exclusive}")["state"], "queued")
+                deadline = time.monotonic() + 4
+                while app.get(f"/jobs/{peer}")["state"] == "queued" and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                self.assertIn(app.get(f"/jobs/{peer}")["state"], ("analyzing", "done"))
+                self.assertEqual(app.get(f"/jobs/{active}")["state"], "downloading")
+                self.assertEqual(app.cancel(active), "cancelling")
+                app.origin.release.set()
+                self.assertEqual(app.wait(active)[0]["state"], "cancelled")
+                self.assertEqual({path.name for path in (app.data / active).iterdir()}, {"job.json"})
+
+                peer_result, peer_images, _, _, _ = self.measured(app, lambda: peer, saved_source=True)
+                exclusive_result, exclusive_images, _, _, _ = self.measured(
+                    app, lambda: exclusive, saved_source=True)
+                self.assertEqual(peer_result["detections"], exclusive_result["detections"])
+                self.assertEqual(peer_images, exclusive_images)
+                self.assertGreaterEqual(app.result(peer)["metrics"]["queue_seconds"], 0)
+                self.assertGreater(app.result(exclusive)["metrics"]["queue_seconds"], 0)
+
+    def test_parallel_queue_recovers_persisted_states_after_forced_exit(self):
+        source = MEDIA / "stress-720p.mp4"
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            with self.app(directory, {"/stall.mp4": source.read_bytes()}, parallel_jobs=2) as app:
+                running = [app.link("/stall.mp4", acquisition="download") for _ in range(2)]
+                pending = app.local(source)
+                self.assertTrue(app.origin.blocked.wait(5))
+                deadline = time.monotonic() + 4
+                while time.monotonic() < deadline:
+                    phases = [app.get(f"/jobs/{job}")["state"] for job in running]
+                    if phases == ["downloading", "downloading"]:
+                        break
+                    time.sleep(0.05)
+                self.assertEqual(phases, ["downloading", "downloading"])
+                self.assertEqual(app.get(f"/jobs/{pending}")["state"], "queued")
+                app.process.kill()
+                app.process.wait(timeout=10)
+
+            with self.app(directory, {}, parallel_jobs=2) as app:
+                for job, phase in zip([*running, pending], ["downloading", "downloading", "queued"], strict=True):
+                    recovered = app.get(f"/jobs/{job}")
+                    self.assertEqual((recovered["state"], recovered["failure_phase"]), ("failed", phase))
+                    self.assertFalse((app.data / job / "source.part").exists())
+                    self.assertFalse((app.data / job / "result.json").exists())
 
     def test_interrupted_transport_and_cancellation_leave_no_partial_results(self):
         with tempfile.TemporaryDirectory() as tmp:
