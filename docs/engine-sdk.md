@@ -57,6 +57,8 @@ the same scorer independently of decoding and OCR. [Intelligent Search API](inte
 
 `scan()` reports wall time and process CPU time separately. `metrics.seconds` is elapsed scan time. `metrics.scan_cpu_seconds` is CPU time consumed by the process during the scan, including its worker threads. Use a fresh process for benchmarks that need to attribute CPU time and peak RSS to one scan.
 
+`metrics.process_peak_rss_bytes` reports the process-lifetime peak in bytes. Windows reads the peak working set and reports null if the counter is unavailable. The Windows local core uses a byte-range lock on `.frames.lock` beside `frames/`. Keep the lock file during cleanup. Wait for the process to release its handle before reusing the output directory.
+
 `metrics.first_frame_seconds` measures wall time from scan entry until the first analyzed frame finishes. `metrics.first_detection_seconds` measures the time until a frame yields a stored detection. It is null for a scan without detections. In streaming mode these measurements include the source reads performed inside the scan. The elapsed time outside `scan()`, such as page resolution and complete download, is measured by the caller.
 
 The local application accepts `--parallel-jobs 2` as an experimental opt-in. The queue admits two Vision jobs with one OCR worker each. Jobs with additional workers or a different engine run exclusively in arrival order. The default is one active job. Interrupted jobs are marked failed on the next launch, with the original phase and without partial results.

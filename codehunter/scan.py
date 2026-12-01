@@ -1,8 +1,6 @@
 """Orchestrate decoding, analysis and evidence for one video."""
 import math
 import re
-import resource
-import sys
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -14,6 +12,7 @@ from PIL import ImageChops
 from .acquisition import HTTPSMedia
 from .decoding import DecodeError, decoded_video, display_image
 from .engines import EngineRegistry, FrameEngine, VisionCodeEngine, ascii_code_candidates, default_registry
+from .process_metrics import peak_rss_bytes
 from .results import Evidence, group_detections
 from .reuse import PixelReuseCache
 from .search import Classifier, RulesClassifier, SearchProfile, example_pattern, tokens
@@ -157,14 +156,13 @@ def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, 
         result["search"]["hit_frames"] = evidence.hit_frames
         elapsed = perf_counter() - started
         scan_cpu_seconds = process_time() - cpu_started
-        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         result["metrics"] = dict(seconds=elapsed,
                                  scan_cpu_seconds=scan_cpu_seconds,
                                  first_frame_seconds=first_frame_seconds,
                                  first_detection_seconds=first_detection_seconds,
                                  frames_per_second=result["analyzed"] / elapsed,
                                  ocr_frames_per_second=result["ocr_frames"] / elapsed,
-                                 process_peak_rss_bytes=rss if sys.platform == "darwin" else rss * 1024,
+                                 process_peak_rss_bytes=peak_rss_bytes(),
                                  evidence_bytes=evidence.size(),
                                  evidence_images=len(evidence.frame_refs))
         return result
