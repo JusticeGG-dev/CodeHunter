@@ -1,11 +1,11 @@
 """Group appearances and retain their original stills."""
-import fcntl
 import json
 import os
 from dataclasses import asdict
 from functools import lru_cache
 
 from .engines import Hit
+from .evidence_lock import lock_evidence
 from .search import Candidate
 
 
@@ -39,15 +39,15 @@ class Evidence:
 
     def __enter__(self):
         self.frames.mkdir(parents=True, exist_ok=True)
-        self.directory_fd = os.open(self.frames, os.O_RDONLY)
         try:
-            fcntl.flock(self.directory_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.lock_fd = lock_evidence(self.frames)
+        except BlockingIOError as error:
+            raise ValueError("Ya hay un análisis usando esta carpeta de fotogramas.") from error
+        try:
             if any(self.frames.iterdir()):
                 raise ValueError("La carpeta de fotogramas del análisis debe estar vacía.")
-        except BaseException as error:
-            os.close(self.directory_fd)
-            if isinstance(error, BlockingIOError):
-                raise ValueError("Ya hay un análisis usando esta carpeta de fotogramas.") from error
+        except BaseException:
+            os.close(self.lock_fd)
             raise
         return self
 
@@ -57,7 +57,7 @@ class Evidence:
                 for name in self.saved:
                     (self.frames / name).unlink(missing_ok=True)
         finally:
-            os.close(self.directory_fd)
+            os.close(self.lock_fd)
 
     def size(self):
         return sum((self.frames / name).stat().st_size for name in self.frame_refs)
