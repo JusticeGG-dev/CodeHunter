@@ -1,0 +1,44 @@
+name: Wave 2 macOS base and queue comparison
+
+on:
+  push:
+    branches: [ci/wave-2-macos-comparison]
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: macOS 26 Intel integration (${{ matrix.target }})
+    runs-on: macos-26-intel
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: main-base
+            sha: 137c8be10d9c6ce5eb39b01f56316221b247c403
+          - target: queue-pr-22
+            sha: dadd93fb39f82f0707fb999816d33f8e679f602d
+    env:
+      CODEHUNTER_1080P_JOB_TIMEOUT: "420"
+      CODEHUNTER_TEST_PARITY_TIMEOUT: "120"
+      CODEHUNTER_TEST_WEB_TIMEOUT: "90"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - name: Verify the exact checkout
+        env:
+          EXPECTED_SHA: ${{ matrix.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: Install FFmpeg
+        run: command -v ffmpeg >/dev/null || brew install ffmpeg
+      - run: python -m pip install .
+      - name: Measure decoding and Vision on the integration fixture
+        run: python -m tests.profile_vision
+      - run: python -m unittest -v
