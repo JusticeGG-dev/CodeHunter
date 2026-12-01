@@ -10,7 +10,7 @@ import av
 from av.subtitles.subtitle import AssSubtitle
 
 from .decoding import INPUT_OPTIONS
-from .search import Candidate, RulesClassifier, SearchProfile, example_pattern, tokens
+from .search import RulesClassifier, SearchProfile, example_pattern, rank_text
 
 
 TEXT_CODECS = {"ass", "mov_text", "srt", "ssa", "subrip"}
@@ -108,10 +108,7 @@ def subtitle_results(source, *, stream_index=None, profile=None):
     for observation in extract_subtitles(source, stream_index=stream_index):
         result = observation.as_dict()
         if classifier is not None:
-            best = max(
-                (classifier.score(Candidate(part, observation.text)) for part in tokens(observation.text, examples)),
-                key=lambda relevance: relevance.score,
-            )
+            best = rank_text(observation.text, classifier, examples)
             result.update(relevance=best.score, relevance_reasons=best.reasons)
         yield result
 

@@ -87,6 +87,12 @@ def tokens(line, literals=None):
     yield from parts
 
 
+def rank_text(text, classifier, literals=None):
+    """Return the best local relevance for the line or one of its literal candidates."""
+    return max((classifier.score(Candidate(part, text)) for part in tokens(text, literals)),
+               key=lambda relevance: relevance.score, default=Relevance(0.0))
+
+
 def code_like(text):
     return 3 <= len(text) <= 80 and (
         any(char.isdecimal() for char in text) or "-" in text or "_" in text or text.isupper()
