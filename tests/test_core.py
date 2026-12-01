@@ -58,11 +58,30 @@ class TestCore(unittest.TestCase):
             self.assertEqual(evidence_hashes(strict), evidence_hashes(cached))
             self.assertEqual((reused["analyzed"], reused["ocr_frames"], reused["reused_frames"]), (5, 3, 2))
             self.assertEqual(original["ocr_frames"], 5)
+            for result in (original, reused):
+                metrics = result["metrics"]
+                self.assertGreaterEqual(metrics["scan_cpu_seconds"], 0)
+                self.assertLessEqual(0, metrics["first_frame_seconds"])
+                self.assertLessEqual(metrics["first_frame_seconds"], metrics["first_detection_seconds"])
+                self.assertLessEqual(metrics["first_detection_seconds"], metrics["seconds"])
             primary, secondary = reused["detections"]
             self.assertEqual((primary["frame"], primary["first_frame"], primary["last_frame"]), (2, 0, 4))
             self.assertEqual(primary["confidence"], 0.5)
             self.assertEqual([entry["engine"] for entry in primary["ocr_sources"]], ["primero", "segundo"])
             self.assertEqual(secondary["samples"], 5)
+
+    def test_metrics_and_progress_for_a_scan_without_detections(self):
+        class Engine:
+            def analyze(self, image):
+                return {}
+
+        updates = []
+        with tempfile.TemporaryDirectory() as tmp, frames([("red", 0), ("blue", 1)]):
+            result = scan(None, tmp, {}, lambda *values: updates.append(values), engine=Engine())
+        self.assertEqual(updates, [(1, 1, 0, 500, 0), (2, 2, 100, 500, 0)])
+        self.assertEqual(result["detections"], [])
+        self.assertLessEqual(result["metrics"]["first_frame_seconds"], result["metrics"]["seconds"])
+        self.assertIsNone(result["metrics"]["first_detection_seconds"])
 
     def test_missing_timestamp_preserves_evidence_in_exhaustive_mode(self):
         class Engine:

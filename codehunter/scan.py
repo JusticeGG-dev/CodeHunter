@@ -7,7 +7,7 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import local
-from time import perf_counter
+from time import perf_counter, process_time
 
 from .acquisition import HTTPSMedia
 from .decoding import DecodeError, decoded_video, display_image
@@ -92,6 +92,7 @@ def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, 
          registry: EngineRegistry | None = None, classifier: Classifier | None = None):
     """Scan a path or seekable/sequential byte reader, without the web app."""
     started = perf_counter()
+    cpu_started = process_time()
     registry = registry or default_registry()
     if engine is not None or ocr_factory is not None:
         if config.get("workers", "auto") == "auto":
@@ -121,18 +122,36 @@ def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, 
             return VisionCodeEngine(config, values, ocr_factory)
         return registry.build(config["engines"], config, values)
 
+    first_frame_seconds = first_detection_seconds = None
+
+    def measured_progress(decoded, analyzed, position, duration, found):
+        nonlocal first_frame_seconds, first_detection_seconds
+        first_frame = analyzed and first_frame_seconds is None
+        first_detection = found and first_detection_seconds is None
+        if first_frame or first_detection:
+            elapsed = perf_counter() - started
+            if first_frame:
+                first_frame_seconds = elapsed
+            if first_detection:
+                first_detection_seconds = elapsed
+        progress(decoded, analyzed, position, duration, found)
+
     checkpoint()
     with Evidence(Path(output), classifier) as evidence:
         try:
-            result = process(source, evidence, config, rate, create_engine, progress, checkpoint)
+            result = process(source, evidence, config, rate, create_engine, measured_progress, checkpoint)
         finally:
             if isinstance(source, HTTPSMedia) and source.failure is not None:
                 raise source.failure
         result["search"] = group_detections(evidence.rows, evidence.relevance, checkpoint=checkpoint)
         result["search"]["hit_frames"] = evidence.hit_frames
         elapsed = perf_counter() - started
+        scan_cpu_seconds = process_time() - cpu_started
         rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         result["metrics"] = dict(seconds=elapsed,
+                                 scan_cpu_seconds=scan_cpu_seconds,
+                                 first_frame_seconds=first_frame_seconds,
+                                 first_detection_seconds=first_detection_seconds,
                                  frames_per_second=result["analyzed"] / elapsed,
                                  ocr_frames_per_second=result["ocr_frames"] / elapsed,
                                  process_peak_rss_bytes=rss if sys.platform == "darwin" else rss * 1024,
