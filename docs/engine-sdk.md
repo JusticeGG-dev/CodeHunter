@@ -59,6 +59,10 @@ the same scorer independently of decoding and OCR. [Intelligent Search API](inte
 
 `metrics.first_frame_seconds` measures wall time from scan entry until the first analyzed frame finishes. `metrics.first_detection_seconds` measures the time until a frame yields a stored detection. It is null for a scan without detections. In streaming mode these measurements include the source reads performed inside the scan. The elapsed time outside `scan()`, such as page resolution and complete download, is measured by the caller.
 
+The local application accepts `--parallel-jobs 2` as an experimental opt-in. The queue admits two Vision jobs with one OCR worker each. Jobs with additional workers or a different engine run exclusively in arrival order. The default is one active job. Interrupted jobs are marked failed on the next launch, with the original phase and without partial results.
+
+Application results include `metrics.queue_seconds`, the delay between enqueue and dispatch into a worker, and `metrics.cpu_scope` set to `process`. In parallel mode the measured CPU time can include other work in the same interpreter. Sample process CPU and RSS once across the whole batch when comparing admission settings.
+
 ## Reuse of exact frames
 
 A positive `reuse_cache_mib` enables the optional same-scan cache for recurring RGB frames. It also enables exact reuse of adjacent analyzed frames. The cache matches dimensions and every RGB byte, keeps up to 128 entries, and evicts the least recently used entry when it reaches the configured RGB byte budget. The maximum setting is 256 MiB. The budget counts retained RGB keys. Process RSS also includes the engine, workers, decoding and evidence.
