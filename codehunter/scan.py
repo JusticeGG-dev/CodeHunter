@@ -11,11 +11,11 @@ from time import perf_counter
 
 from .acquisition import HTTPSMedia
 from .decoding import decoded_video, display_image
-from .engines import EngineRegistry, FrameEngine, VisionCodeEngine, default_registry
-from .results import Evidence
+from .engines import EngineRegistry, FrameEngine, VisionCodeEngine, ascii_code_candidates, default_registry
+from .results import Evidence, group_detections
+from .search import Classifier, RulesClassifier, SearchProfile, example_pattern, tokens
 
 MODES = ("2", "4", "10", "all")
-TOKEN = re.compile(r"(?<![\w-])[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*(?![\w-])")
 
 
 def boolean(value):
@@ -29,7 +29,7 @@ def boolean(value):
 def settings(values, *, registry: EngineRegistry | None = None):
     mode = values.get("mode", "all")
     kind = values.get("kind", "unknown")
-    if mode not in MODES or kind not in ("unknown", "pattern", "text"):
+    if mode not in MODES or kind not in ("unknown", "pattern", "text", "intelligent"):
         raise ValueError("Modo de muestreo o de búsqueda desconocido.")
     pattern = str(values.get("pattern", "")).strip()
     if kind == "pattern":
@@ -66,31 +66,30 @@ def settings(values, *, registry: EngineRegistry | None = None):
     if detail and "vision" not in engines:
         raise ValueError("La mejora de detalle requiere Apple Vision.")
     (registry or default_registry()).validate(engines, workers, reuse)
-    return dict(mode=mode, kind=kind, pattern=pattern if kind == "pattern" else "",
-                confidence=confidence, level=level, engines=list(engines), workers=workers,
-                reuse_identical=reuse, detail=detail)
+    config = dict(mode=mode, kind=kind, pattern=pattern if kind == "pattern" else "",
+                  confidence=confidence, level=level, engines=list(engines), workers=workers,
+                  reuse_identical=reuse, detail=detail)
+    if kind == "intelligent":
+        config["profile"] = SearchProfile.from_mapping(values.get("profile")).as_dict()
+    return config
 
 
 def candidate_text(line, kind, pattern):
-    if kind == "text":
+    if kind == "intelligent":
+        yield from tokens(line)
+    elif kind == "text":
         yield line
     elif kind == "pattern":
         for match in pattern.finditer(line):
             if match[0].strip():
                 yield match[0].strip()
     else:
-        for match in TOKEN.finditer(line):
-            token = match[0]
-            if 4 <= len(token) <= 64 and (
-                (any(c.isdigit() for c in token) and any(c.isalpha() for c in token))
-                or "-" in token or "_" in token
-            ):
-                yield token
+        yield from ascii_code_candidates(line)
 
 
 def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, *,
          checkpoint=lambda: None, engine: FrameEngine | None = None,
-         registry: EngineRegistry | None = None):
+         registry: EngineRegistry | None = None, classifier: Classifier | None = None):
     """Scan a path or seekable/sequential byte reader, without the web app."""
     started = perf_counter()
     registry = registry or default_registry()
@@ -101,10 +100,18 @@ def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, 
     if engine is not None or ocr_factory is not None:
         if config["workers"] != 1 or config["reuse_identical"] or config["engines"] != ["vision"]:
             raise ValueError("Con una instancia de OCR directa, usa un trabajador y desactiva la reutilización.")
+    literals = None
+    if config["kind"] == "intelligent":
+        profile = SearchProfile.from_mapping(config["profile"])
+        literals = example_pattern(profile.examples)
+        if classifier is None:
+            classifier = RulesClassifier(profile)
     pattern = re.compile(config["pattern"]) if config["kind"] == "pattern" else None
     rate = None if config["mode"] == "all" else int(config["mode"])
 
     def values(line):
+        if literals is not None:
+            return tokens(line, literals)
         return candidate_text(line, config["kind"], pattern)
 
     def create_engine():
@@ -115,12 +122,14 @@ def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, 
         return registry.build(config["engines"], config, values)
 
     checkpoint()
-    with Evidence(Path(output)) as evidence:
+    with Evidence(Path(output), classifier) as evidence:
         try:
             result = process(source, evidence, config, rate, create_engine, progress, checkpoint)
         finally:
             if isinstance(source, HTTPSMedia) and source.failure is not None:
                 raise source.failure
+        result["search"] = group_detections(evidence.rows, evidence.relevance, checkpoint=checkpoint)
+        result["search"]["hit_frames"] = evidence.hit_frames
         elapsed = perf_counter() - started
         rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         result["metrics"] = dict(seconds=elapsed,

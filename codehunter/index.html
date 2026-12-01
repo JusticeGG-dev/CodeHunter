@@ -42,7 +42,8 @@
         </label>
         <label>Buscar
           <select id="kind">
-            <option value="unknown">Códigos de formato desconocido</option>
+            <option value="intelligent">Búsqueda inteligente</option>
+            <option value="unknown" selected>Códigos de formato desconocido</option>
             <option value="pattern">Expresión regular</option>
             <option value="text">Todo el texto</option>
           </select>
@@ -60,8 +61,8 @@
             <option value="fast">Rápido</option>
           </select>
         </label>
-        <label>Confianza mínima
-          <input id="confidence" type="number" min="0" max="1" step="0.01" value="0">
+        <label>Confianza OCR mínima (%)
+          <input id="confidence" type="number" min="0" max="100" step="1" value="0" required>
         </label>
         <label>Trabajadores OCR
           <select id="workers">
@@ -78,6 +79,25 @@
       <label id="pattern-field" hidden>Expresión regular
         <input id="pattern" maxlength="250" placeholder="[A-Z0-9]{4}-[A-Z0-9]{4}" spellcheck="false">
       </label>
+      <div id="search-fields" hidden>
+        <div class="options">
+          <label>Perfiles guardados <select id="search-profiles"></select></label>
+          <label>Nombre del perfil <input id="profile-name" maxlength="60"></label>
+          <button type="button" id="save-profile">Guardar perfil</button>
+          <button type="button" id="delete-profile">Eliminar perfil</button>
+        </div>
+        <label>¿Qué texto buscas?
+          <input id="description" maxlength="240" placeholder="Código de recompensa REWARD">
+        </label>
+        <label>Ejemplos de texto o códigos (uno por línea)
+          <textarea id="examples" rows="3" spellcheck="false" placeholder="X2K7-B3L8"></textarea>
+        </label>
+        <label>Leer ejemplos de una imagen PNG o JPEG de hasta 5 MiB
+          <input id="reference" type="file" accept="image/png,image/jpeg">
+        </label>
+        <div id="reference-examples" class="options"></div>
+        <div id="profile-status" role="status"></div>
+      </div>
       <button type="submit" id="start">Analizar vídeo</button>
       <button type="button" id="cancel-upload" hidden>Cancelar importación</button>
       <div id="import-status" role="status"></div>
@@ -93,7 +113,13 @@
     <div class="actions">
       <a id="json-export">Exportar JSON</a>
       <a id="csv-export">Exportar CSV</a>
-      <label>Filtrar detecciones <input id="filter" type="search"></label>
+      <label id="sort-field" hidden>Orden
+        <select id="sort-results">
+          <option value="relevance">Relevancia</option>
+          <option value="timeline">Primera aparición</option>
+        </select>
+      </label>
+      <label>Filtrar resultados <input id="filter" type="search"></label>
       <label>Estado
         <select id="review-filter">
           <option value="">Todos</option>
@@ -103,6 +129,7 @@
         </select>
       </label>
     </div>
+    <p id="relevance-explanation" hidden>La relevancia indica cuánto encaja el resultado con tu búsqueda. La confianza OCR indica lo seguro que está el motor de haber leído bien el texto. Una puntuación alta no garantiza que el resultado sea correcto.</p>
     <div id="results-count" aria-live="polite"></div>
     <div id="detections"></div>
   </section>
@@ -111,6 +138,7 @@
       <h2 id="review-title"></h2>
       <button type="button" id="close">Cerrar</button>
     </div>
+    <label id="appearance-field" hidden>Aparición <select id="appearances"></select></label>
     <p id="review-meta"></p>
     <a id="full-frame" target="_blank" rel="noopener"><img id="frame" alt="Fotograma original de la detección"></a>
     <div><button type="button" id="get-clip">Cargar fragmento</button></div>
