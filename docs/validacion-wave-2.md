@@ -19,3 +19,22 @@ python -m tests.benchmark all ./dense-run --video ./dense-fixture/dense-1080p60.
 ```
 
 Variar los trabajadores, el motor o el dispositivo requiere repetir la medición y comparar cobertura, PTS, PNG, latencia y memoria. La caché exacta reutiliza lecturas cuando coinciden todos los píxeles. La concurrencia aumenta el caudal de varios trabajos. Las mediciones por etapa sirven para distinguir estos efectos del tiempo de inferencia. Las elecciones predeterminadas se mantienen.
+
+## Concurrencia en la aplicación
+
+Se enviaron dos copias del mismo vídeo de prueba de 192 fotogramas por la API local. La mediana del tiempo total del par pasó de 20,97 a 17,35 s con la cola experimental de dos trabajos. Los tres pares por ajuste conservaron las mismas 25 detecciones por trabajo, PTS y PNG. La mediana del pico de RSS muestreado del servidor pasó de 192,4 a 251,3 MiB. El JSON conserva el consumo de CPU del proceso completo, el primer resultado y la espera dentro de la cola por trabajo. [Mediciones de la cola](mediciones/wave-2-cola-aplicacion.json)
+
+```sh
+python -m tests.benchmark_application_queue ./queue-run tests/media/flashes-1080p.mp4 tests/media/flashes-1080p.mp4
+```
+
+Ejecuta este control en macOS con Vision y FFmpeg y una carpeta de salida nueva. Usa vídeos suficientemente largos para que ambos trabajos coincidan durante el análisis. El ensayo comprueba ese solapamiento y compara el hash de resultados y evidencias entre corridas.
+
+## Cobertura de los motores con texto denso
+
+En los mismos 18 fotogramas, Vision en modo rápido reconoció 32 de 72 apariciones y PaddleOCR reconoció 72. La reconstrucción del análisis exhaustivo anterior con Vision preciso también reconoció las 72. Vision rápido produjo 48 lecturas adicionales en esta muestra. El reconocimiento aislado alcanzó 31,13 FPS en modo rápido y 0,21 FPS con los modelos móviles de PaddleOCR en CPU bajo carga de escritorio. Los tiempos se midieron en serie y excluyen decodificación, conversión RGB y escritura de evidencias. La configuración predeterminada sigue usando el modo preciso. [Mediciones y PTS de la muestra](mediciones/wave-2-motores-texto-denso.json)
+
+```sh
+python -m tests.benchmark_dense_engines vision-fast ./dense-fixture/dense-1080p60.mp4 ./dense-fixture/truth.json
+python -m tests.benchmark_dense_engines paddle ./dense-fixture/dense-1080p60.mp4 ./dense-fixture/truth.json
+```
