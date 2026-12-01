@@ -58,3 +58,19 @@ the same scorer independently of decoding and OCR. [Intelligent Search API](inte
 `scan()` reports wall time and process CPU time separately. `metrics.seconds` is elapsed scan time. `metrics.scan_cpu_seconds` is CPU time consumed by the process during the scan, including its worker threads. Use a fresh process for benchmarks that need to attribute CPU time and peak RSS to one scan.
 
 `metrics.first_frame_seconds` measures wall time from scan entry until the first analyzed frame finishes. `metrics.first_detection_seconds` measures the time until a frame yields a stored detection. It is null for a scan without detections. In streaming mode these measurements include the source reads performed inside the scan. The elapsed time outside `scan()`, such as page resolution and complete download, is measured by the caller.
+
+## Reuse of exact frames
+
+A positive `reuse_cache_mib` enables the optional same-scan cache for recurring RGB frames. It also enables exact reuse of adjacent analyzed frames. The cache matches dimensions and every RGB byte, keeps up to 128 entries, and evicts the least recently used entry when it reaches the configured RGB byte budget. The maximum setting is 256 MiB. The budget counts retained RGB keys. Process RSS also includes the engine, workers, decoding and evidence.
+
+The cache requires engines registered with `reusable=True`. A cache hit reuses the engine response and still processes that frame's PTS, appearance span and PNG evidence. `analyzed` continues to count the frames covered by the scan. `ocr_frames` counts calls that run inference, and `reused_frames` counts the saved calls. Setting the cache to zero retains the caller's existing adjacent-reuse selection.
+
+Reproduce the two behaviors with original synthetic media:
+
+```sh
+python -m tests.repeated_frame_fixture /tmp/codehunter-repeat-media
+python -m tests.benchmark all /tmp/codehunter-repeat-adjacent --reuse-identical \
+  --video /tmp/codehunter-repeat-media/repeated.mp4 --truth /tmp/codehunter-repeat-media/repeated-truth.json
+python -m tests.benchmark all /tmp/codehunter-repeat-cache --reuse-cache-mib 4 \
+  --video /tmp/codehunter-repeat-media/repeated.mp4 --truth /tmp/codehunter-repeat-media/repeated-truth.json
+```

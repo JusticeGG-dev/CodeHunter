@@ -12,6 +12,7 @@ from PIL import Image
 
 from codehunter.core import EngineRegistry, scan, settings
 from codehunter.decoding import Video
+from codehunter.reuse import PixelReuseCache
 
 
 def frames(spec):
@@ -83,6 +84,42 @@ class TestCore(unittest.TestCase):
         self.assertLessEqual(result["metrics"]["first_frame_seconds"], result["metrics"]["seconds"])
         self.assertIsNone(result["metrics"]["first_detection_seconds"])
 
+    def test_exact_cache_reuses_nonconsecutive_frames_and_preserves_original_evidence(self):
+        class Engine:
+            def analyze(self, image):
+                color = str(image.getpixel((0, 0)))
+                return {color: (1, color)}
+
+        registry = EngineRegistry()
+        registry.register("fixture", lambda *_: Engine(), reusable=True)
+        colors = ["red", "blue", "red", "green", "blue", "red"]
+        spec = [(color, pts) for pts, color in enumerate(colors)]
+        config = {"engines": ["fixture"], "workers": 2}
+        with tempfile.TemporaryDirectory() as tmp, frames(spec):
+            strict = Path(tmp) / "strict"
+            reused = Path(tmp) / "reused"
+            original = scan(None, strict, config, registry=registry)
+            cached = scan(None, reused, dict(config, reuse_cache_mib="1"), registry=registry)
+            self.assertEqual(original["detections"], cached["detections"])
+            self.assertEqual(original["search"], cached["search"])
+            self.assertEqual(evidence_hashes(strict), evidence_hashes(reused))
+        self.assertEqual((cached["analyzed"], cached["ocr_frames"], cached["reused_frames"]), (6, 3, 3))
+
+    def test_exact_cache_evicts_least_recently_used_and_skips_oversized_images(self):
+        cache = PixelReuseCache(6)
+        red, blue, green = (Image.new("RGB", (1, 1), color) for color in ("red", "blue", "green"))
+        oversized = Image.new("RGB", (2, 2))
+        calls = []
+
+        def submit(image):
+            calls.append(image)
+            return {}
+
+        for image in (red, blue, red, green, oversized, oversized, blue):
+            cache.resolve(image, submit)
+        self.assertEqual(calls, [red, blue, green, oversized, oversized, blue])
+        self.assertEqual(cache.retained_bytes, 6)
+
     def test_exact_reuse_preserves_single_pixel_changes_in_every_rgb_channel(self):
         class Engine:
             def analyze(self, image):
@@ -130,6 +167,12 @@ class TestCore(unittest.TestCase):
                 self.assertEqual(original.getpixel((0, 0)), (0, 0, 255))
             sampled = scan(None, Path(tmp) / "sampled", {"mode": "10"}, engine=Engine())
             self.assertEqual((sampled["skipped_frames"], sampled["missing_pts"]), (1, 1))
+            registry = EngineRegistry()
+            registry.register("fixture", lambda *_: Engine(), reusable=True)
+            cached = scan(None, Path(tmp) / "cached", {"mode": "10", "engines": ["fixture"], "workers": 2,
+                                                     "reuse_cache_mib": 1}, registry=registry)
+            self.assertEqual(cached["detections"], sampled["detections"])
+            self.assertEqual(cached["analyzed"], 2)
 
     def test_engine_failure_discards_only_this_analysis_files(self):
         class Engine:
@@ -155,3 +198,7 @@ class TestCore(unittest.TestCase):
         registry.register("custom", lambda *_: None)
         with self.assertRaisesRegex(ValueError, "reutilización"):
             settings({"engines": "custom", "reuse_identical": True}, registry=registry)
+        with self.assertRaisesRegex(ValueError, "reutilización"):
+            settings({"engines": "custom", "reuse_cache_mib": 2}, registry=registry)
+        with self.assertRaisesRegex(ValueError, "caché"):
+            settings({"reuse_cache_mib": 257})

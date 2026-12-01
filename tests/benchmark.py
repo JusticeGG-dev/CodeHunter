@@ -52,6 +52,7 @@ def main():
     parser.add_argument("--workers", choices=[1, 2, 3, 4], type=int)
     parser.add_argument("--detail", action="store_true")
     parser.add_argument("--reuse-identical", action="store_true")
+    parser.add_argument("--reuse-cache-mib", type=int, default=0)
     args = parser.parse_args()
     if bool(args.video) != bool(args.truth):
         parser.error("--video y --truth deben usarse juntos.")
@@ -60,18 +61,19 @@ def main():
     truth = json.loads((args.truth or media / ("stress-truth.json" if args.stress else "truth.json")).read_text())
     config = settings(dict(mode=args.mode, kind="pattern", pattern=PATTERN, engines=args.engines,
                            workers=args.workers or "auto", detail=args.detail,
-                           reuse_identical=args.reuse_identical))
+                           reuse_identical=args.reuse_identical, reuse_cache_mib=args.reuse_cache_mib))
     result = scan(video, args.output, config)
     assert result["decoded"] == truth["frames"]
     if args.mode == "all":
         assert result["analyzed"] == truth["frames"]
-        if not args.reuse_identical:
+        if not config["reuse_identical"]:
             assert result["ocr_frames"] == truth["frames"]
     files = list((args.output / "frames").glob("*.png"))
     assert {p.name for p in files} == {row["image"] for row in result["detections"]}
     write_json(args.output / "results.json", result)
     summary = {key: value for key, value in result.items() if key not in ("detections", "metrics")}
     summary.update(result["metrics"], **score(result, truth, args.mode), mode=args.mode, video=video.name,
+                   reuse_cache_mib=config.get("reuse_cache_mib", 0),
                    source_bytes=video.stat().st_size, result_bytes=(args.output / "results.json").stat().st_size)
     write_json(args.output / "benchmark.json", summary)
     print(json.dumps(summary, ensure_ascii=False))
