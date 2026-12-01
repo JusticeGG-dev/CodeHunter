@@ -22,7 +22,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from . import __version__
 from .acquisition import MAX_SOURCE, Cancelled, HTTPSMedia, download, https_url, resolve_page
 from .core import default_registry, scan, settings
-from .decoding import FORMATS
+from .decoding import FORMATS, DecodeError
 from .results import group_detections, read_json, write_json
 from .search import tokens
 
@@ -41,6 +41,20 @@ COLUMNS = (
 )
 
 
+def remote_decode_failure(error, media, source_type, streaming):
+    if media.content_type in {"text/html", "application/xhtml+xml"}:
+        message = "La fuente devolvió contenido de tipo HTML que FFmpeg no pudo abrir como vídeo."
+        if source_type == "direct":
+            message += " Si el enlace abre una página de vídeo, selecciona «Página de vídeo compatible con yt-dlp»."
+        return {"error_code": "remote_html_decode", "error": message}
+    if streaming and not media.seekable():
+        return {
+            "error_code": "remote_sequential_decode",
+            "error": f"{error} La fuente no ofrece rangos HTTP. Si es un archivo de vídeo, prueba «Descarga completa».",
+        }
+    return {"error_code": "remote_video_decode", "error": str(error)}
+
+
 class Jobs:
     def __init__(self, root):
         self.root = root
@@ -55,7 +69,8 @@ class Jobs:
             state = read_json(path)
             if state["state"] in BUSY:
                 self.discard_incomplete(path.parent)
-                state.update(state="failed", error="El programa se cerró antes de terminar el análisis.")
+                state.update(state="failed", failure_phase=state["state"],
+                             error="El programa se cerró antes de terminar el análisis.")
                 write_json(path, state)
         self.executor = ThreadPoolExecutor(max_workers=1)
         self.lifecycle = threading.Lock()
@@ -125,6 +140,8 @@ class Jobs:
     def run(self, directory, job, event, url, source_type):
         source = directory / "source"
         partial = directory / "source.part"
+        media = None
+        streaming = job.get("acquisition") == "stream"
 
         def checkpoint():
             if event.is_set():
@@ -149,7 +166,6 @@ class Jobs:
 
         try:
             checkpoint()
-            streaming = job.get("acquisition") == "stream"
             if url:
                 headers = {"User-Agent": f"CodeHunter/{__version__}"}
                 if source_type == "page":
@@ -187,7 +203,10 @@ class Jobs:
                     if cancelled:
                         self.update(directory, job, state="cancelled")
                     else:
-                        self.update(directory, job, state="failed", error=str(error) or type(error).__name__)
+                        details = {"error": str(error) or type(error).__name__}
+                        if media is not None and isinstance(error, DecodeError):
+                            details.update(remote_decode_failure(error, media, source_type, streaming))
+                        self.update(directory, job, state="failed", failure_phase=job["state"], **details)
                     del self.active[job["id"]]
 
     @staticmethod

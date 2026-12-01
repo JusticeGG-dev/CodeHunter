@@ -40,6 +40,9 @@ class FixtureOrigin(BaseHTTPRequestHandler):
             self.body(b"<!doctype html>", "text/html")
             return
         payload = self.server.media[self.path]
+        if self.path == "/wrong-media-type.mp4":
+            self.body(payload, "text/html; charset=utf-8")
+            return
         if self.path == "/stall.mp4":
             self.send_response(200)
             self.send_header("Content-Type", "video/mp4")
@@ -205,6 +208,41 @@ class TestStreaming(unittest.TestCase):
         metrics.update(analysis_seconds=round(scan_metrics["seconds"], 3), phases=phases)
         return result, images, metrics, phases.keys(), job
 
+    def test_remote_decode_errors_identify_acquisition_options(self):
+        config = {"mode": "2", "pattern": "K7DX-83QP"}
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            sequential = directory / "metadata-at-end.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-i", str(VIDEO), "-c", "copy",
+                            "-movflags", "-faststart", str(sequential)], check=True)
+            payload = sequential.read_bytes()
+            self.assertGreater(payload.index(b"moov"), payload.index(b"mdat"))
+            video = VIDEO.read_bytes()
+            files = {"/linear.mp4": payload, "/range.mp4": video, "/wrong-media-type.mp4": video}
+            with self.app(directory, files) as app:
+                app.origin.release.set()
+                for acquisition, phase in (("download", "analyzing"), ("stream", "streaming")):
+                    job = app.link("/page", acquisition=acquisition, **config)
+                    failure, _ = app.wait(job)
+                    self.assertEqual((failure["state"], failure["failure_phase"], failure["error_code"]),
+                                     ("failed", phase, "remote_html_decode"))
+                    self.assertIn("Página de vídeo", failure["error"])
+                    self.assertFalse((app.data / job / "result.json").exists())
+
+                job = app.link("/linear.mp4", **config)
+                failure, _ = app.wait(job)
+                self.assertEqual((failure["state"], failure["failure_phase"], failure["error_code"]),
+                                 ("failed", "streaming", "remote_sequential_decode"))
+                self.assertIn("Descarga completa", failure["error"])
+                self.assertEqual({p.name for p in (app.data / job).iterdir()}, {"job.json"})
+
+                for path, source_type in (("/page", "page"), ("/linear.mp4", "direct"),
+                                          ("/wrong-media-type.mp4", "direct")):
+                    job = app.link(path, acquisition="download", source_type=source_type, **config)
+                    state, _ = app.wait(job)
+                    self.assertEqual(state["state"], "done", state)
+                    self.assertEqual([row["text"] for row in app.result(job)["detections"]], ["K7DX-83QP"])
+
     def test_full_frame_parity_with_yt_dlp_and_https_ranges(self):
         timeout = int(os.environ.get("CODEHUNTER_1080P_JOB_TIMEOUT", "45"))
         with tempfile.TemporaryDirectory() as tmp:
@@ -311,6 +349,8 @@ class TestStreaming(unittest.TestCase):
                     failed, _ = app.wait(interrupted)
                     self.assertEqual(failed["state"], "failed", failed)
                     self.assertIn("incompleto", failed["error"])
+                    self.assertEqual(failed["failure_phase"], "streaming" if acquisition == "stream" else "downloading")
+                    self.assertNotIn("error_code", failed)
                     self.assertEqual({p.name for p in (app.data / interrupted).iterdir()}, {"job.json"})
                 missing = app.link("/not-found")
                 failed, _ = app.wait(missing)

@@ -10,7 +10,7 @@ from threading import local
 from time import perf_counter
 
 from .acquisition import HTTPSMedia
-from .decoding import decoded_video, display_image
+from .decoding import DecodeError, decoded_video, display_image
 from .engines import EngineRegistry, FrameEngine, VisionCodeEngine, ascii_code_candidates, default_registry
 from .results import Evidence, group_detections
 from .search import Classifier, RulesClassifier, SearchProfile, example_pattern, tokens
@@ -217,7 +217,7 @@ def process(source, evidence, config, rate, create_engine, progress, checkpoint)
             pool.shutdown(wait=True, cancel_futures=True)
 
     if not decoded:
-        raise ValueError("FFmpeg no pudo decodificar ningún fotograma.")
+        raise DecodeError("FFmpeg no pudo decodificar ningún fotograma.")
     if rate is not None and missing_pts == decoded:
         raise ValueError("FFmpeg no proporcionó timestamps para muestrear el vídeo. Usa Todos los originales.")
     return dict(decoded=decoded, analyzed=analyzed, missing_pts=missing_pts, duration_ms=video.duration_ms,
