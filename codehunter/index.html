@@ -9,8 +9,33 @@
 </head>
 <body>
 <main>
-  <h1>CodeHunter</h1>
-  <form id="import">
+  <header class="masthead">
+    <h1>CodeHunter</h1>
+    <nav id="workspace-nav" aria-label="Espacio de trabajo">
+      <a href="#home">Inicio</a>
+      <a href="#import">Nuevo análisis</a>
+      <a href="#analysis">Análisis</a>
+      <a href="#history">Historial</a>
+      <a href="#queue">Cola</a>
+      <a href="#profiles">Perfiles</a>
+      <a href="#engines-view">Motores</a>
+    </nav>
+  </header>
+  <section id="home" data-view aria-labelledby="home-title">
+    <div class="page-heading">
+      <h2 id="home-title">Espacio de trabajo</h2>
+      <a class="primary-link" href="#import">Nuevo análisis</a>
+    </div>
+    <div class="overview-grid">
+      <a href="#queue" class="overview-card"><strong>Cola</strong><span id="home-active"></span></a>
+      <a href="#history" class="overview-card"><strong>Historial</strong><span id="home-completed"></span></a>
+      <a href="#engines-view" class="overview-card"><strong>Motor para el próximo análisis</strong><span id="home-engine"></span></a>
+    </div>
+    <h3>Trabajos recientes</h3>
+    <p id="home-state" role="status"></p>
+    <ul id="home-list" class="job-list"></ul>
+  </section>
+  <form id="import" data-view hidden>
     <fieldset>
       <legend>Importar vídeo</legend>
       <label>Origen
@@ -48,6 +73,27 @@
             <option value="text">Todo el texto</option>
           </select>
         </label>
+      </div>
+      <div class="engine-summary">
+        <p id="import-engine"></p>
+        <a href="#engines-view">Configurar motor</a>
+      </div>
+      <label id="pattern-field" hidden>Expresión regular
+        <input id="pattern" maxlength="250" placeholder="[A-Z0-9]{4}-[A-Z0-9]{4}" spellcheck="false">
+      </label>
+      <div id="search-settings" hidden>
+        <p id="search-summary"></p>
+        <a href="#profiles">Configurar búsqueda</a>
+      </div>
+      <button type="submit" id="start">Analizar vídeo</button>
+      <button type="button" id="cancel-upload" hidden>Cancelar importación</button>
+      <div id="import-status" role="status"></div>
+    </fieldset>
+  </form>
+  <section id="engines-view" data-view aria-labelledby="engines-title" hidden>
+    <h2 id="engines-title">Motores de lectura</h2>
+    <p id="engine-description"></p>
+    <div class="options">
         <label>Motor OCR
           <select id="engines">
             <option value="vision">Apple Vision</option>
@@ -73,13 +119,19 @@
             <option value="4">4</option>
           </select>
         </label>
-      </div>
-      <label class="check" id="detail-field"><input id="detail" type="checkbox"> Mejorar texto pequeño y de bajo contraste con Vision</label>
-      <label class="check"><input id="reuse-identical" type="checkbox"> Reutilizar OCR en fotogramas consecutivos con píxeles idénticos</label>
-      <label id="pattern-field" hidden>Expresión regular
-        <input id="pattern" maxlength="250" placeholder="[A-Z0-9]{4}-[A-Z0-9]{4}" spellcheck="false">
-      </label>
-      <div id="search-fields" hidden>
+    </div>
+    <p class="hint">La confianza mínima filtra las lecturas menos seguras. Puede ocultar texto difícil.</p>
+    <label class="check" id="detail-field"><input id="detail" type="checkbox"> Dar más atención al texto pequeño y de bajo contraste</label>
+    <label class="check"><input id="reuse-identical" type="checkbox"> Reutilizar lecturas cuando dos fotogramas consecutivos tienen exactamente los mismos píxeles</label>
+    <label>Caché de fotogramas idénticos (MiB)
+      <input id="reuse-cache-mib" type="number" min="0" max="256" step="1" value="0" required aria-describedby="cache-help">
+    </label>
+    <p class="hint" id="cache-help">Permite reutilizar la lectura de un fotograma idéntico que reaparece más adelante. Usa 0 para desactivarla.</p>
+    <a class="primary-link" href="#import">Volver a nuevo análisis</a>
+  </section>
+  <section id="profiles" data-view aria-labelledby="profiles-title" hidden>
+      <h2 id="profiles-title">Perfiles de búsqueda</h2>
+      <div id="search-fields">
         <div class="options">
           <label>Perfiles guardados <select id="search-profiles"></select></label>
           <label>Nombre del perfil <input id="profile-name" maxlength="60"></label>
@@ -96,20 +148,49 @@
           <input id="reference" type="file" accept="image/png,image/jpeg">
         </label>
         <div id="reference-examples" class="options"></div>
+        <button type="button" id="use-profile">Usar en un nuevo análisis</button>
         <div id="profile-status" role="status"></div>
       </div>
-      <button type="submit" id="start">Analizar vídeo</button>
-      <button type="button" id="cancel-upload" hidden>Cancelar importación</button>
-      <div id="import-status" role="status"></div>
-    </fieldset>
-  </form>
-  <section aria-label="Análisis guardados">
+  </section>
+  <section id="history" data-view aria-labelledby="history-title" hidden>
+    <h2 id="history-title">Historial</h2>
+    <p id="history-state" role="status"></p>
+    <ul id="history-list" class="job-list"></ul>
+  </section>
+  <section id="queue" data-view aria-labelledby="queue-title" hidden>
+    <h2 id="queue-title">Cola de trabajos</h2>
+    <p id="queue-policy" class="hint"></p>
+    <p id="queue-state" role="status"></p>
+    <ul id="queue-list" class="job-list"></ul>
+    <p id="queue-feedback" role="status"></p>
+  </section>
+  <div id="analysis" data-view hidden>
+  <section aria-label="Seleccionar análisis">
     <label>Análisis guardados <select id="jobs"></select></label>
     <div id="analysis-status" role="status"></div>
     <progress id="progress" aria-label="Progreso del análisis" max="100" hidden></progress>
     <button type="button" id="cancel-job" hidden>Cancelar análisis</button>
   </section>
-  <section id="results" hidden>
+  <section id="results" class="workspace" aria-label="Análisis" hidden>
+    <div class="workspace-media">
+      <h2 id="workspace-title"></h2>
+      <div class="media-view">
+        <video id="source-player" controls playsinline preload="metadata" aria-label="Vídeo analizado" hidden></video>
+        <p id="player-state" role="status" hidden></p>
+      </div>
+      <div id="timeline" class="timeline" role="group" aria-label="Marcadores de detección" hidden></div>
+      <div id="selected-evidence" class="selected-evidence" hidden>
+        <a id="preview-link" target="_blank" rel="noopener"><img id="preview-frame" alt="Fotograma original de la aparición seleccionada"></a>
+        <div>
+          <strong id="preview-title"></strong>
+          <p id="preview-meta"></p>
+          <label id="preview-appearance-field">Aparición <select id="preview-appearances"></select></label>
+          <button type="button" id="preview-review">Revisar aparición</button>
+        </div>
+      </div>
+    </div>
+    <div class="workspace-results">
+    <h2>Resultados</h2>
     <div class="actions">
       <a id="json-export">Exportar JSON</a>
       <a id="csv-export">Exportar CSV</a>
@@ -132,7 +213,9 @@
     <p id="relevance-explanation" hidden>La relevancia indica cuánto encaja el resultado con tu búsqueda. La confianza OCR indica lo seguro que está el motor de haber leído bien el texto. Una puntuación alta no garantiza que el resultado sea correcto.</p>
     <div id="results-count" aria-live="polite"></div>
     <div id="detections"></div>
+    </div>
   </section>
+  </div>
   <dialog id="review">
     <div class="review-heading">
       <h2 id="review-title"></h2>

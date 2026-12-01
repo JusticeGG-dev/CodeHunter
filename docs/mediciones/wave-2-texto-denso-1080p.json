@@ -1,0 +1,67 @@
+{
+  "head": "2d2b77518ea1907a7a690d63c12edf7a6b6e5226",
+  "source_sha256": "e19f296c4a6d5f4fad73fe8f070a2c67543e97cac9e728a21cdb904064ff39ef",
+  "fixture": {
+    "duration_seconds": 6,
+    "width": 1920,
+    "height": 1080,
+    "input_fps": 60,
+    "frames": 360,
+    "annotated_appearances": 72
+  },
+  "single_worker_stage_probe": {
+    "frames": 24,
+    "decode_seconds": 0.01130104181356728,
+    "rgb_seconds": 0.03732412331737578,
+    "vision_seconds": 1.5026072894688696,
+    "vision_share": 0.9686538500488714
+  },
+  "runs": [
+    {
+      "workers": 2,
+      "contract_sha256": "99a77795af6753c040bd6aae8a0c4658922eb81fd14f433ef40ce58d0da5d833",
+      "verified_png": 8,
+      "correct_appearances": 72,
+      "duplicate_fragments": 1,
+      "other_unmatched": 1,
+      "analyzed": 360,
+      "ocr_frames": 360,
+      "seconds": 18.869927000021562,
+      "frames_per_second": 19.07797523538849,
+      "scan_cpu_seconds": 12.455957,
+      "process_peak_rss_bytes": 231931904,
+      "first_detection_seconds": 0.37539033289067447
+    },
+    {
+      "workers": 3,
+      "contract_sha256": "99a77795af6753c040bd6aae8a0c4658922eb81fd14f433ef40ce58d0da5d833",
+      "verified_png": 8,
+      "correct_appearances": 72,
+      "duplicate_fragments": 1,
+      "other_unmatched": 1,
+      "analyzed": 360,
+      "ocr_frames": 360,
+      "seconds": 19.208484333008528,
+      "frames_per_second": 18.74171817822,
+      "scan_cpu_seconds": 12.460949000000001,
+      "process_peak_rss_bytes": 248774656,
+      "first_detection_seconds": 0.5452842910308391
+    },
+    {
+      "workers": 4,
+      "contract_sha256": "99a77795af6753c040bd6aae8a0c4658922eb81fd14f433ef40ce58d0da5d833",
+      "verified_png": 8,
+      "correct_appearances": 72,
+      "duplicate_fragments": 1,
+      "other_unmatched": 1,
+      "analyzed": 360,
+      "ocr_frames": 360,
+      "seconds": 18.948578499956056,
+      "frames_per_second": 18.998786637258032,
+      "scan_cpu_seconds": 12.380154,
+      "process_peak_rss_bytes": 269451264,
+      "first_detection_seconds": 0.5177588339429349
+    }
+  ],
+  "parity": true
+}

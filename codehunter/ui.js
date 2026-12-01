@@ -16,7 +16,56 @@ let reviewing;
 let pollTimer;
 let activeUpload;
 let hasClip;
+let focused;
+let pendingSeek;
+let jobsTimer;
+let jobRequest = 0;
+const cancellingJobs = new Set();
 const terminal = ["done", "failed", "cancelled"];
+const jobStates = {queued: "En cola", analyzing: "Analizando", streaming: "En streaming",
+  downloading: "Descargando", resolving: "Resolviendo", importing: "Importando",
+  cancelling: "Cancelando", done: "Completado", failed: "Error", cancelled: "Cancelado"};
+const engineDescriptions = {
+  vision: "Usa el lector de texto incluido en macOS. El modo preciso dedica más tiempo a cada lectura.",
+  paddle: "Usa PaddleOCR y requiere sus dependencias opcionales. Ejecuta el análisis en el equipo.",
+  hybrid: "Combina las lecturas de Apple Vision y PaddleOCR. Puede encontrar más texto y requiere más procesamiento.",
+};
+
+function currentView() {
+  const view = location.hash.slice(1);
+  return ["home", "import", "analysis", "history", "queue", "profiles", "engines-view"].includes(view) ? view : "home";
+}
+
+function showView() {
+  const view = currentView();
+  for (const page of document.querySelectorAll("[data-view]")) page.hidden = page.id !== view;
+  for (const link of $("workspace-nav").querySelectorAll("a")) {
+    if (link.hash === "#" + view) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  if (view !== "analysis") {
+    $("source-player").pause();
+    $("review").close();
+  }
+  fields();
+  refreshJobView();
+}
+
+async function refreshJobView() {
+  clearTimeout(jobsTimer);
+  const view = currentView();
+  if (!token || !["home", "history", "queue"].includes(view)) return;
+  try {
+    await listJobs();
+  } catch (error) {
+    $(view + "-state").textContent = error.message;
+  } finally {
+    if (currentView() === view) {
+      clearTimeout(jobsTimer);
+      jobsTimer = setTimeout(refreshJobView, 2500);
+    }
+  }
+}
 
 async function api(path, options) {
   const response = await fetch(path, options);
@@ -63,26 +112,111 @@ function fields() {
   const pattern = $("kind").value === "pattern";
   $("pattern-field").hidden = !pattern;
   $("pattern").required = pattern;
-  $("search-fields").hidden = $("kind").value !== "intelligent";
+  $("search-settings").hidden = $("kind").value !== "intelligent";
+  const profile = readProfile();
+  const examples = profile.examples.length;
+  $("search-summary").textContent = [profile.description,
+    examples ? examples + (examples === 1 ? " ejemplo de texto" : " ejemplos de texto") : ""
+  ].filter(Boolean).join(" · ") || "Añade una descripción o ejemplos para la búsqueda inteligente.";
   const engine = $("engines").value;
+  const engineName = $("engines").selectedOptions[0].textContent;
+  $("engine-description").textContent = engineDescriptions[engine];
+  $("home-engine").textContent = engineName;
+  $("import-engine").textContent = engineName;
   $("detail-field").hidden = engine === "paddle";
   $("level").disabled = engine === "paddle";
   $("workers").disabled = engine !== "vision";
 }
 
 async function listJobs(preferred) {
+  const request = ++jobRequest;
   const jobs = await api("/jobs");
+  if (request !== jobRequest && !preferred) return;
   const select = $("jobs");
   select.replaceChildren();
   if (!jobs.length) select.append(new Option("Aún no hay análisis", ""));
-  for (const job of jobs) select.append(new Option(job.name, job.id));
-  if (preferred && jobs.some((job) => job.id === preferred)) select.value = preferred;
-  setJob(select.value);
+  for (const job of jobs) {
+    select.append(new Option(job.name + " · " + (jobStates[job.state] || job.state), job.id));
+  }
+  const wanted = preferred || selected;
+  if (wanted && jobs.some((job) => job.id === wanted)) select.value = wanted;
+  if (selected !== select.value) setJob(select.value);
+  const history = jobs.filter((job) => terminal.includes(job.state));
+  const active = jobs.filter((job) => !terminal.includes(job.state));
+  $("home-active").textContent = active.length === 1 ? "1 trabajo activo o en espera" : active.length + " trabajos activos o en espera";
+  $("home-completed").textContent = history.length === 1 ? "1 trabajo terminado" : history.length + " trabajos terminados";
+  renderJobList("home", jobs.slice(0, 5), "Aún no hay análisis.");
+  renderJobList("history", history, "Aún no hay análisis terminados.");
+  renderJobList("queue", active.reverse(), "No hay trabajos en cola ni en curso.");
+}
+
+function renderJobList(view, jobs, empty) {
+  const list = $(view + "-list");
+  const notice = $(view + "-state");
+  const message = jobs.length ? "" : empty;
+  if (notice.textContent !== message) notice.textContent = message;
+  const previous = new Map(Array.from(list.children, (row) => [row.dataset.job, row]));
+  jobs.forEach((job, index) => {
+    let row = previous.get(job.id);
+    if (!row) {
+      row = document.createElement("li");
+      row.dataset.job = job.id;
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "open-job";
+      open.addEventListener("click", () => {
+        $("jobs").value = row.dataset.job;
+        if (selected !== row.dataset.job) setJob(row.dataset.job);
+        location.hash = "analysis";
+      });
+      const status = document.createElement("span");
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.textContent = "Cancelar";
+      cancel.addEventListener("click", () => cancelQueuedJob(row.dataset.job, cancel));
+      row.append(open, status, cancel);
+    }
+    previous.delete(job.id);
+    const [open, status, cancel] = row.children;
+    open.textContent = job.name;
+    const scanned = job.analyzed ? " · " + job.analyzed + " fotogramas analizados" : "";
+    status.textContent = (jobStates[job.state] || job.state) + (view === "queue" ? scanned : "");
+    cancel.hidden = view !== "queue" || job.state === "importing";
+    cancel.disabled = job.state === "cancelling" || cancellingJobs.has(job.id);
+    cancel.setAttribute("aria-label", "Cancelar " + job.name);
+    if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
+  });
+  for (const row of previous.values()) row.remove();
+}
+
+async function cancelQueuedJob(id, button) {
+  cancellingJobs.add(id);
+  button.disabled = true;
+  $("queue-feedback").textContent = "";
+  try {
+    const result = await post("/jobs/" + id + "/cancel", {});
+    if (result.state === "cancelled") $("queue-feedback").textContent = "Trabajo cancelado. Puedes verlo en el historial.";
+    else if (result.state === "cancelling") $("queue-feedback").textContent = "Cancelación solicitada.";
+    await listJobs();
+  } catch (error) {
+    $("queue-feedback").textContent = error.message;
+    button.disabled = false;
+  } finally {
+    cancellingJobs.delete(id);
+  }
 }
 
 function setJob(id) {
   clearTimeout(pollTimer);
   selected = id;
+  focused = pendingSeek = null;
+  const player = $("source-player");
+  player.pause();
+  player.removeAttribute("src");
+  player.load();
+  player.hidden = true;
+  $("selected-evidence").hidden = true;
+  $("timeline").replaceChildren();
   $("results").hidden = true;
   $("progress").hidden = true;
   $("cancel-job").hidden = true;
@@ -136,6 +270,7 @@ async function poll(id) {
         $("sort-results").value = ranked ? "relevance" : "timeline";
         hasClip = job.acquisition !== "stream";
         $("results").hidden = false;
+        showWorkspace(job, result, route);
         $("json-export").href = route + "/export.json";
         $("csv-export").href = route + "/export.csv";
         summary = "Análisis completado · " + result.analyzed + " / " + result.decoded +
@@ -184,6 +319,82 @@ function percent(value) {
   return Math.round(100 * value) + " %";
 }
 
+function showWorkspace(job, result, route) {
+  $("workspace-title").textContent = job.name;
+  $("source-player").hidden = !hasClip;
+  $("player-state").hidden = hasClip;
+  $("player-state").textContent = "Este análisis conserva las evidencias del streaming.";
+  if (hasClip) $("source-player").src = route + "/video";
+
+  const duration = Math.max(result.duration_ms || 0, (result.last_ms || 0) + 1);
+  const marks = new Map();
+  for (const group of groups) {
+    for (const id of group.appearance_ids) {
+      const row = rows.get(id);
+      if (row.timestamp_ms == null || row.timestamp_ms < 0) continue;
+      const position = Math.min(row.timestamp_ms / duration, 1);
+      const bucket = Math.min(98, Math.floor(position * 100));
+      const mark = marks.get(bucket);
+      if (mark) mark.count += 1;
+      else marks.set(bucket, {group, row, count: 1});
+    }
+  }
+  const timeline = $("timeline");
+  timeline.replaceChildren();
+  for (const [bucket, mark] of [...marks].sort((a, b) => a[0] - b[0])) {
+    const button = document.createElement("button");
+    button.className = "timeline-marker";
+    button.type = "button";
+    button.dataset.appearance = mark.row.id;
+    button.style.left = bucket + 1 + "%";
+    button.title = timecode(mark.row.timestamp_ms) + " · " + mark.group.text +
+      (mark.count > 1 ? " · " + mark.count + " apariciones" : "");
+    button.setAttribute("aria-label", button.title);
+    button.addEventListener("click", () => focusAppearance(mark.group,
+      mark.group.appearance_ids.map((id) => rows.get(id)), mark.row));
+    timeline.append(button);
+  }
+  timeline.hidden = !marks.size;
+}
+
+function seekAppearance(timestamp) {
+  const player = $("source-player");
+  if (timestamp == null || timestamp < 0 || !player.hasAttribute("src") || player.hidden) return;
+  if (!player.readyState) {
+    pendingSeek = timestamp;
+    return;
+  }
+  pendingSeek = null;
+  player.currentTime = Number.isFinite(player.duration) ? Math.min(player.duration, timestamp / 1000)
+    : timestamp / 1000;
+}
+
+function focusAppearance(group, appearances, row) {
+  focused = {group, appearances, row};
+  $("selected-evidence").hidden = false;
+  $("preview-link").href = $("preview-frame").src = "/jobs/" + selected + "/frames/" + row.image;
+  $("preview-title").textContent = row.corrected_text || group.text;
+  const detail = [timecode(row.timestamp_ms), "Confianza de lectura " + percent(row.confidence)];
+  if (group.relevance != null) {
+    const why = group.reasons.map((reason) => reasons[reason] || reason).join(", ");
+    detail.push("Relevancia para la búsqueda " + percent(group.relevance) + (why ? " · " + why : ""));
+  }
+  $("preview-meta").textContent = detail.join(" · ");
+  const choices = $("preview-appearances");
+  $("preview-appearance-field").hidden = appearances.length < 2;
+  if (choices.options.length !== appearances.length ||
+      appearances.some((item, index) => choices.options[index].value !== String(item.id))) {
+    choices.replaceChildren(...appearances.map((item) =>
+      new Option(timecode(item.timestamp_ms) + " · fotograma " + item.frame, item.id)));
+  }
+  choices.value = String(row.id);
+  for (const marker of $("timeline").children) {
+    if (marker.dataset.appearance === String(row.id)) marker.setAttribute("aria-current", "true");
+    else marker.removeAttribute("aria-current");
+  }
+  seekAppearance(row.timestamp_ms);
+}
+
 function renderRows() {
   const query = $("filter").value.trim().toLocaleLowerCase();
   const status = $("review-filter").value;
@@ -211,7 +422,13 @@ function renderRows() {
     if (all.length === 1) detail.push(labels[first.status]);
     meta.textContent = detail.join(" · ");
     button.append(text, meta);
-    button.addEventListener("click", () => openReview(group, matches));
+    button.addEventListener("click", () => {
+      focusAppearance(group, matches, first);
+      if (matchMedia("(max-width: 53rem)").matches) {
+        $("selected-evidence").scrollIntoView({block: "nearest"});
+        $("preview-review").focus({preventScroll: true});
+      }
+    });
     items.push(button);
   }
   if (!counts) return;
@@ -232,7 +449,7 @@ function clearClip() {
   clip.hidden = true;
 }
 
-function openReview(group, appearances) {
+function openReview(group, appearances, initial = appearances[0]) {
   reviewing = {group, job: selected};
   $("appearance-field").hidden = appearances.length < 2;
   const options = document.createDocumentFragment();
@@ -240,7 +457,8 @@ function openReview(group, appearances) {
     options.append(new Option(timecode(row.first_timestamp_ms) + " · fotograma " + row.first_frame, row.id));
   }
   $("appearances").replaceChildren(options);
-  showAppearance(appearances[0]);
+  $("appearances").value = String(initial.id);
+  showAppearance(initial);
   $("review").showModal();
 }
 
@@ -379,9 +597,32 @@ $("source").addEventListener("change", fields);
 $("url").addEventListener("input", () => { $("permission").checked = false; });
 $("kind").addEventListener("change", fields);
 $("engines").addEventListener("change", fields);
+$("use-profile").addEventListener("click", () => {
+  try {
+    checkProfile(readProfile());
+    $("kind").value = "intelligent";
+    location.hash = "import";
+  } catch (error) {
+    $("profile-status").textContent = error.message;
+  }
+});
 $("filter").addEventListener("input", renderRows);
 $("review-filter").addEventListener("change", renderRows);
 $("sort-results").addEventListener("change", renderRows);
+$("source-player").addEventListener("loadedmetadata", () => seekAppearance(pendingSeek));
+$("source-player").addEventListener("error", () => {
+  if (!$("source-player").hasAttribute("src")) return;
+  $("source-player").hidden = true;
+  $("player-state").hidden = false;
+  $("player-state").textContent = "El navegador no pudo reproducir la fuente. Las evidencias siguen disponibles.";
+});
+$("preview-appearances").addEventListener("change", (event) => {
+  focusAppearance(focused.group, focused.appearances, rows.get(Number(event.target.value)));
+});
+$("preview-review").addEventListener("click", () => {
+  $("source-player").pause();
+  openReview(focused.group, focused.appearances, focused.row);
+});
 $("appearances").addEventListener("change", () => showAppearance(rows.get(Number($("appearances").value))));
 $("jobs").addEventListener("change", (event) => setJob(event.target.value));
 $("close").addEventListener("click", () => $("review").close());
@@ -419,7 +660,10 @@ $("review-form").addEventListener("submit", async (event) => {
   try {
     await post("/jobs/" + job + "/review/" + row.id, changes);
     Object.assign(row, changes);
-    if (job === selected) renderRows();
+    if (job === selected) {
+      renderRows();
+      if (focused?.row === row) $("preview-title").textContent = row.corrected_text || focused.group.text;
+    }
     if (reviewing.row === row) $("review-status").textContent = "Revisión guardada.";
   } catch (error) {
     if (reviewing.row === row) $("review-status").textContent = error.message;
@@ -436,9 +680,12 @@ $("import").addEventListener("submit", async (event) => {
   config.workers = $("workers").disabled ? "auto" : $("workers").value;
   config.detail = !$("detail-field").hidden && $("detail").checked;
   config.reuse_identical = $("reuse-identical").checked;
+  config.reuse_cache_mib = Number($("reuse-cache-mib").value);
   $("start").disabled = true;
   $("import-status").textContent = "Preparando vídeo…";
   try {
+    if (!$("confidence").validity.valid) throw Error("En Motores, elige una confianza mínima entre 0 y 100.");
+    if (!$("reuse-cache-mib").validity.valid) throw Error("En Motores, elige una caché entre 0 y 256 MiB.");
     if (config.kind === "intelligent") config.profile = checkProfile(readProfile());
     const source = $("source").value;
     const result = source === "file"
@@ -446,6 +693,7 @@ $("import").addEventListener("submit", async (event) => {
       : await post("/jobs/url", {...config, url: $("url").value, source_type: source,
         acquisition: $("acquisition").value, authorized: $("permission").checked});
     await listJobs(result.id);
+    location.hash = "analysis";
     $("import-status").textContent = "";
   } catch (error) {
     $("import-status").textContent = error.message;
@@ -456,7 +704,8 @@ $("import").addEventListener("submit", async (event) => {
   }
 });
 
-fields();
+window.addEventListener("hashchange", showView);
+showView();
 try {
   profiles = JSON.parse(localStorage.getItem(profileKey) || "[]");
 } catch (error) {
@@ -466,10 +715,16 @@ renderProfiles();
 $("start").disabled = true;
 (async () => {
   try {
-    token = (await api("/session")).token;
+    const session = await api("/session");
+    token = session.token;
+    $("queue-policy").textContent = session.parallel_jobs === 2
+      ? "Pueden coincidir dos trabajos de Vision con un trabajador cada uno. Los demás toman un turno exclusivo."
+      : "La aplicación procesa un trabajo a la vez.";
     await listJobs();
     $("start").disabled = false;
+    refreshJobView();
   } catch (error) {
     $("import-status").textContent = error.message;
+    $("home-state").textContent = error.message;
   }
 })();

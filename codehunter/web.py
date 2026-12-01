@@ -359,6 +359,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(206 if requested else 200)
             self.send_header("Content-Type", mime)
             self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Length", str(end - start + 1))
             if requested:
@@ -388,7 +389,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_payload(file.read_bytes(), mimetypes.guess_type(file)[0] + "; charset=utf-8")
             return
         if route == "/session":
-            self.json({"token": self.server.token})
+            self.json({"token": self.server.token, "parallel_jobs": self.jobs.parallel_jobs})
             return
         if route == "/jobs":
             states = [self.jobs.status(path.parent) for path in self.jobs.root.glob("*/job.json")]
@@ -430,6 +431,13 @@ class Handler(BaseHTTPRequestHandler):
                                   filename="codehunter.csv")
         elif re.fullmatch(r"frames/\d+\.png", action):
             self.file(directory / action, "image/png")
+        elif action == "video":
+            source = directory / "source"
+            with source.open("rb") as media:
+                # The browser route serves stored ISO base media with a fixed media type.
+                if media.read(12)[4:8] != b"ftyp":
+                    raise FileNotFoundError
+            self.file(source, "video/mp4")
         elif clip := re.fullmatch(r"clip/(\d{1,10})", action):
             self.file(self.jobs.clip(directory, int(clip[1])), "video/mp4")
         else:

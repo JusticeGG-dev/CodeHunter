@@ -132,6 +132,16 @@ class TestWeb(unittest.TestCase):
                 row, = data["detections"]
                 self.assertEqual((row["text"], row["timestamp_ms"], row["status"]), ("K7DX-83QP", 0, "pending"))
                 self.assertTrue(get(route + "/frames/" + row["image"])[1].startswith(b"\x89PNG"))
+                status, chunk = get(route + "/video", Range="bytes=0-31")
+                self.assertEqual((status, chunk), (206, with_audio.read_bytes()[:32]))
+                with self.assertRaises(HTTPError) as cross_origin:
+                    get(route + "/video", Origin="https://other.invalid")
+                self.assertEqual(cross_origin.exception.code, 403)
+                cross_origin.exception.close()
+                with self.assertRaises(HTTPError) as invalid_range:
+                    get(route + "/video", Range="bytes=999999999-")
+                self.assertEqual(invalid_range.exception.code, 416)
+                invalid_range.exception.close()
                 status, chunk = get(route + "/clip/1", Range="bytes=0-31")
                 self.assertEqual((status, len(chunk), chunk[4:8]), (206, 32, b"ftyp"))
                 clip = directory / "data" / job["id"] / "clip-0.mp4"
