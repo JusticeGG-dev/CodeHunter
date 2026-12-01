@@ -4,6 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from codehunter.correlation import correlate_subtitles
+from codehunter.decoding import decoded_video
 from codehunter.search import SearchProfile
 from codehunter.subtitles import SubtitleObservation, extract_subtitles, subtitle_results
 
@@ -53,5 +55,11 @@ class TestSubtitleObservations(unittest.TestCase):
                 "ffmpeg", "-v", "error", "-i", str(root / "source-srt.mkv"), "-map", "0",
                 "-c", "copy", "-output_ts_offset", "1.25", str(shifted),
             ], check=True, capture_output=True)
-            first = next(extract_subtitles(shifted)).as_dict()
+            first_cue, _ = extract_subtitles(shifted)
+            first = first_cue.as_dict()
             self.assertEqual((first["pts"], first["timeline_origin"], first["start_ms"]), (1375, "5/4", 125))
+            with decoded_video(shifted, lambda: None) as video:
+                frames = [{"id": index, "pts": frame.pts, "time_base": str(frame.time_base)}
+                          for index, frame in enumerate(video.frames)]
+            matching_ids = [index for index, _ in correlate_subtitles({"detections": frames}, [first_cue])]
+            self.assertEqual(matching_ids, list(range(4, 13)))

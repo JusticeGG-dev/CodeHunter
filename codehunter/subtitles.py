@@ -29,15 +29,25 @@ class SubtitleObservation:
     display_start_ms: int
     display_end_ms: int | None
 
+    def presentation_interval(self):
+        if self.pts is None or self.time_base is None:
+            return None, None
+        packet = self.pts * self.time_base
+        start = packet + Fraction(self.display_start_ms, 1000)
+        if self.display_start_ms == 0 and self.duration is not None:
+            return start, packet + self.duration * self.time_base
+        if self.display_end_ms is not None:
+            return start, packet + Fraction(self.display_end_ms, 1000)
+        return start, None
+
     def as_dict(self):
         start = end = None
-        if self.pts is not None and self.time_base is not None and self.timeline_origin is not None:
-            packet_start = self.pts * self.time_base - self.timeline_origin
-            start = round(packet_start * 1000) + self.display_start_ms
-            if self.display_start_ms == 0 and self.duration is not None:
-                end = round((packet_start + self.duration * self.time_base) * 1000)
-            elif self.display_end_ms is not None:
-                end = round(packet_start * 1000) + self.display_end_ms
+        if self.timeline_origin is not None:
+            begins, ends = self.presentation_interval()
+            if begins is not None:
+                start = round((begins - self.timeline_origin) * 1000)
+            if ends is not None:
+                end = round((ends - self.timeline_origin) * 1000)
         return {
             "modality": "subtitle",
             "stream_index": self.stream_index,
