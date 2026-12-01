@@ -9,6 +9,8 @@ from pathlib import Path
 from threading import local
 from time import perf_counter, process_time
 
+from PIL import ImageChops
+
 from .acquisition import HTTPSMedia
 from .decoding import DecodeError, decoded_video, display_image
 from .engines import EngineRegistry, FrameEngine, VisionCodeEngine, ascii_code_candidates, default_registry
@@ -162,6 +164,7 @@ def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, 
 
 def process(source, evidence, config, rate, create_engine, progress, checkpoint):
     workers = config["workers"]
+    reuse_identical = config["reuse_identical"]
     worker_state = local()
 
     def analyze(image):
@@ -170,7 +173,7 @@ def process(source, evidence, config, rate, create_engine, progress, checkpoint)
         return worker_state.engine.analyze(image)
 
     pending = deque()
-    previous_pixels = previous_work = None
+    previous_image = previous_work = None
     pool = ThreadPoolExecutor(max_workers=workers) if workers > 1 else None
     decoded = analyzed = missing_pts = undated_analyzed = ocr_frames = corrupt_frames = last_ms = 0
 
@@ -218,13 +221,14 @@ def process(source, evidence, config, rate, create_engine, progress, checkpoint)
                 image = work = None
                 if stamp is not None or rate is None:
                     image = display_image(frame)
-                    pixels = (image.size, image.tobytes()) if config["reuse_identical"] else None
-                    if pixels is not None and pixels == previous_pixels:
+                    if (previous_image is not None and image.size == previous_image.size and
+                            ImageChops.difference(previous_image, image).getbbox(alpha_only=False) is None):
                         work = previous_work
                     else:
                         work = pool.submit(analyze, image) if pool else analyze(image)
                         ocr_frames += 1
-                    previous_pixels, previous_work = pixels, work
+                    previous_image = image if reuse_identical else None
+                    previous_work = work
                 pending.append((decoded, image, position, work))
                 if len(pending) >= workers:
                     finish(video.duration_ms)
