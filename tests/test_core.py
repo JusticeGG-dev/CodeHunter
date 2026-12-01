@@ -83,6 +83,39 @@ class TestCore(unittest.TestCase):
         self.assertLessEqual(result["metrics"]["first_frame_seconds"], result["metrics"]["seconds"])
         self.assertIsNone(result["metrics"]["first_detection_seconds"])
 
+    def test_exact_reuse_preserves_single_pixel_changes_in_every_rgb_channel(self):
+        class Engine:
+            def analyze(self, image):
+                matches = {}
+                for name, value in zip(("red", "green", "blue"), image.getpixel((0, 0)), strict=True):
+                    if value:
+                        matches[name] = (1, name)
+                return matches
+
+        black = Image.new("RGB", (6, 4))
+        images = [black]
+        for color in ((1, 0, 0), (0, 1, 0), (0, 0, 1)):
+            flash = black.copy()
+            flash.putpixel((0, 0), color)
+            images.extend((flash, black))
+        images.append(black)
+        registry = EngineRegistry()
+        registry.register("fixture", lambda *_: Engine(), reusable=True)
+        config = {"engines": ["fixture"], "workers": 2}
+        spec = [("black", pts) for pts in range(len(images))]
+        with tempfile.TemporaryDirectory() as tmp, frames(spec):
+            strict = Path(tmp) / "strict"
+            reused = Path(tmp) / "reused"
+            with patch("codehunter.scan.display_image", side_effect=images):
+                original = scan(None, strict, config, registry=registry)
+            with patch("codehunter.scan.display_image", side_effect=images):
+                cached = scan(None, reused, dict(config, reuse_identical=True), registry=registry)
+            self.assertEqual(original["detections"], cached["detections"])
+            self.assertEqual(evidence_hashes(strict), evidence_hashes(reused))
+        self.assertEqual([(row["text"], row["pts"]) for row in cached["detections"]],
+                         [("red", 1), ("green", 3), ("blue", 5)])
+        self.assertEqual((cached["analyzed"], cached["ocr_frames"], cached["reused_frames"]), (8, 7, 1))
+
     def test_missing_timestamp_preserves_evidence_in_exhaustive_mode(self):
         class Engine:
             def analyze(self, image):
