@@ -15,6 +15,7 @@ from .acquisition import HTTPSMedia
 from .decoding import DecodeError, decoded_video, display_image
 from .engines import EngineRegistry, FrameEngine, VisionCodeEngine, ascii_code_candidates, default_registry
 from .results import Evidence, group_detections
+from .reuse import PixelReuseCache
 from .search import Classifier, RulesClassifier, SearchProfile, example_pattern, tokens
 
 MODES = ("2", "4", "10", "all")
@@ -63,7 +64,12 @@ def settings(values, *, registry: EngineRegistry | None = None):
         workers = int(workers)
     if type(workers) is not int or not 1 <= workers <= 4:
         raise ValueError("El número de trabajadores de OCR debe ser de 1 a 4.")
-    reuse = boolean(values.get("reuse_identical", False))
+    cache_mib = values.get("reuse_cache_mib", 0)
+    if isinstance(cache_mib, str) and cache_mib.isascii() and cache_mib.isdecimal():
+        cache_mib = int(cache_mib)
+    if type(cache_mib) is not int or not 0 <= cache_mib <= 256:
+        raise ValueError("La caché de fotogramas admite de 0 a 256 MiB.")
+    reuse = boolean(values.get("reuse_identical", False)) or cache_mib > 0
     detail = boolean(values.get("detail", False))
     if detail and "vision" not in engines:
         raise ValueError("La mejora de detalle requiere Apple Vision.")
@@ -71,6 +77,8 @@ def settings(values, *, registry: EngineRegistry | None = None):
     config = dict(mode=mode, kind=kind, pattern=pattern if kind == "pattern" else "",
                   confidence=confidence, level=level, engines=list(engines), workers=workers,
                   reuse_identical=reuse, detail=detail)
+    if cache_mib:
+        config["reuse_cache_mib"] = cache_mib
     if kind == "intelligent":
         config["profile"] = SearchProfile.from_mapping(values.get("profile")).as_dict()
     return config
@@ -165,23 +173,29 @@ def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, 
 def process(source, evidence, config, rate, create_engine, progress, checkpoint):
     workers = config["workers"]
     reuse_identical = config["reuse_identical"]
+    cache_mib = config.get("reuse_cache_mib", 0)
+    pixel_cache = PixelReuseCache(cache_mib * 1024**2) if cache_mib else None
     worker_state = local()
 
     def analyze(image):
         if not hasattr(worker_state, "engine"):
             worker_state.engine = create_engine()
-        return worker_state.engine.analyze(image)
+        matches = worker_state.engine.analyze(image)
+        return dict(matches) if pixel_cache is not None else matches
 
     pending = deque()
     previous_image = previous_work = None
     pool = ThreadPoolExecutor(max_workers=workers) if workers > 1 else None
     decoded = analyzed = missing_pts = undated_analyzed = ocr_frames = corrupt_frames = last_ms = 0
 
+    def submit(image):
+        return pool.submit(analyze, image) if pool else analyze(image)
+
     def finish(duration):
         nonlocal analyzed, last_ms, undated_analyzed
         checkpoint()
         count, image, position, work = pending.popleft()
-        best = work.result() if pool else work
+        best = work.result() if pool and work is not None else work
         checkpoint()
         if position[0] is None:
             evidence.active.clear()
@@ -224,8 +238,11 @@ def process(source, evidence, config, rate, create_engine, progress, checkpoint)
                     if (previous_image is not None and image.size == previous_image.size and
                             ImageChops.difference(previous_image, image).getbbox(alpha_only=False) is None):
                         work = previous_work
+                    elif pixel_cache is not None:
+                        work, started = pixel_cache.resolve(image, submit)
+                        ocr_frames += started
                     else:
-                        work = pool.submit(analyze, image) if pool else analyze(image)
+                        work = submit(image)
                         ocr_frames += 1
                     previous_image = image if reuse_identical else None
                     previous_work = work
