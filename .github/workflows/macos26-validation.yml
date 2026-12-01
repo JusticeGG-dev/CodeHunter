@@ -9,8 +9,8 @@ permissions:
 
 jobs:
   macos26-evidence:
-    name: macOS 26 integration (pinned PR #11 head)
-    runs-on: macos-26
+    name: macOS 26 Intel integration (pinned PR #11 head)
+    runs-on: macos-26-intel
     timeout-minutes: 35
     env:
       CODEHUNTER_1080P_JOB_TIMEOUT: "420"
