@@ -8,4 +8,4 @@ python -m codehunter.audio video.mkv --stream 1
 
 La API `decode_audio()` entrega también el `AudioFrame` para el motor que consuma las muestras. Cada bloque conserva PTS, base temporal, frecuencia, disposición y número de muestras por canal. El intervalo normalizado usa el origen de presentación del contenedor compartido con vídeo y subtítulos, y su duración se obtiene de las muestras y la frecuencia. Si falta la marca original, el intervalo queda vacío.
 
-La prueba usa PCM a 48 kHz con un desfase de 125 ms respecto al vídeo. La extracción todavía es una entrada para futuros motores de audio. El reconocimiento de voz, la detección de discontinuidades y la correlación multimodal se validan en etapas posteriores.
+`correlate_audio_subtitles(blocks, observations)` devuelve cada subtítulo con los bloques originales de la misma fuente y el intervalo de índices donde empiezan las muestras durante el subtítulo. La prueba usa PCM a 48 kHz con un desfase de 125 ms respecto al vídeo. El reconocimiento de voz y el tratamiento de discontinuidades se validan en etapas posteriores.

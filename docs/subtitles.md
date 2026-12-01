@@ -8,3 +8,5 @@ python -m codehunter.subtitles video.mkv --description "busca una referencia de 
 ```
 
 La descripción y los ejemplos opcionales aplican la clasificación local existente. Cada observación conserva idioma, pista, texto, PTS, duración de paquete, base temporal y origen del contenedor. Los milisegundos para la interfaz se calculan sobre ese origen compartido con el análisis de vídeo. Las observaciones con tiempo desconocido conservan los campos explícitos vacíos. La clasificación añade relevancia y motivos y conserva también las observaciones con relevancia cero.
+
+En Python, `correlate_subtitles(result, observations)` devuelve pares de ID de detección y subtítulo a partir de un análisis y los subtítulos de la misma fuente. Compara los tiempos originales sin redondear. Incluye una coincidencia cuando el fotograma de evidencia cae desde el inicio del subtítulo hasta justo antes de su fin. Los datos originales se conservan y los elementos sin tiempo suficiente quedan sin emparejar.

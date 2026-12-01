@@ -16,15 +16,25 @@ class AudioBlock:
     timeline_origin: Fraction | None
     frame: av.AudioFrame
 
+    def presentation_interval(self):
+        frame = self.frame
+        if frame.pts is None or not frame.time_base:
+            return None, None
+        start = frame.pts * Fraction(frame.time_base)
+        if not frame.sample_rate:
+            return start, None
+        return start, start + Fraction(frame.samples, frame.sample_rate)
+
     def as_dict(self):
         frame = self.frame
         base = frame.time_base
-        duration = Fraction(frame.samples, frame.sample_rate) if frame.sample_rate else None
         start = end = None
-        if frame.pts is not None and base and self.timeline_origin is not None:
-            start = frame.pts * Fraction(base.numerator, base.denominator) - self.timeline_origin
-            if duration is not None:
-                end = start + duration
+        if self.timeline_origin is not None:
+            begins, ends = self.presentation_interval()
+            if begins is not None:
+                start = begins - self.timeline_origin
+            if ends is not None:
+                end = ends - self.timeline_origin
         return {
             "modality": "audio",
             "stream_index": self.stream_index,
