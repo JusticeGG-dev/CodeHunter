@@ -52,3 +52,9 @@ Classification consumes a text observation and its optional context. Engine
 factories and the frame analysis contract remain available as before. An
 application can pass a local classifier to `scan(..., classifier=...)` or use
 the same scorer independently of decoding and OCR. [Intelligent Search API](intelligent-search.md)
+
+## Scan measurements
+
+`scan()` reports wall time and process CPU time separately. `metrics.seconds` is elapsed scan time. `metrics.scan_cpu_seconds` is CPU time consumed by the process during the scan, including its worker threads. Use a fresh process for benchmarks that need to attribute CPU time and peak RSS to one scan.
+
+`metrics.first_frame_seconds` measures wall time from scan entry until the first analyzed frame finishes. `metrics.first_detection_seconds` measures the time until a frame yields a stored detection. It is null for a scan without detections. In streaming mode these measurements include the source reads performed inside the scan. The elapsed time outside `scan()`, such as page resolution and complete download, is measured by the caller.
