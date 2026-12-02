@@ -16,6 +16,7 @@ version = {attr = "codehunter.__version__"}
 dependencies = {file = ["requirements.txt"]}
 optional-dependencies.paddle = {file = ["requirements-paddle.txt"]}
 optional-dependencies.mcp = {file = ["requirements-mcp.txt"]}
+optional-dependencies.chat = {file = ["requirements-chat.txt"]}
 
 [tool.setuptools.packages.find]
 include = ["codehunter"]
