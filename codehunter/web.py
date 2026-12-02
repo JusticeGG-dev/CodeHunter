@@ -1,10 +1,10 @@
 """Local browser interface and job lifecycle."""
 import argparse
 import csv
-import fcntl
 import io
 import json
 import mimetypes
+import os
 import re
 import secrets
 import shutil
@@ -23,6 +23,7 @@ from . import __version__
 from .acquisition import MAX_SOURCE, Cancelled, HTTPSMedia, download, https_url, resolve_page
 from .core import default_registry, scan, settings
 from .decoding import FORMATS, DecodeError
+from .evidence_lock import lock_workspace
 from .hls import HLSError, HLSVideo, is_hls
 from .results import group_detections, read_json, write_json
 from .search import tokens
@@ -64,23 +65,25 @@ class Jobs:
     def __init__(self, root, parallel_jobs=1, *, speech_engine=None, speech_language="auto"):
         self.root = root
         root.mkdir(parents=True, exist_ok=True, mode=0o700)
-        self.lock_file = (root / ".lock").open("a")
         try:
-            fcntl.flock(self.lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.lock_file = os.fdopen(lock_workspace(root / ".lock"), "r+b")
         except BlockingIOError:
-            self.lock_file.close()
             raise ValueError("Otra instancia de CodeHunter ya usa esta carpeta de datos.") from None
-        for path in root.glob("*/job.json"):
-            state = read_json(path)
-            if state["state"] in BUSY:
-                self.discard_incomplete(path.parent)
-                state.update(state="failed", failure_phase=state["state"],
-                             error="El programa se cerró antes de terminar el análisis.")
-                write_json(path, state)
+        try:
+            for path in root.glob("*/job.json"):
+                state = read_json(path)
+                if state["state"] in BUSY:
+                    self.discard_incomplete(path.parent)
+                    state.update(state="failed", failure_phase=state["state"],
+                                 error="El programa se cerró antes de terminar el análisis.")
+                    write_json(path, state)
+            self.executor = ThreadPoolExecutor(max_workers=parallel_jobs)
+        except BaseException:
+            self.lock_file.close()
+            raise
         self.parallel_jobs = parallel_jobs
         self.speech_engine = speech_engine
         self.speech_language = speech_language
-        self.executor = ThreadPoolExecutor(max_workers=parallel_jobs)
         self.lifecycle = threading.Lock()
         self.active = {}
         self.pending = {}
@@ -581,7 +584,7 @@ def csv_cell(value):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="CodeHunter para macOS Apple Silicon")
+    parser = argparse.ArgumentParser(description="Workspace local de CodeHunter")
     parser.add_argument("--port", type=int, default=8879)
     parser.add_argument("--data", type=Path, default=Path(".codehunter"))
     parser.add_argument("--parallel-jobs", type=int, choices=(1, 2), default=1,
@@ -593,7 +596,7 @@ def main():
     parser.add_argument("--speech-accelerator", action="store_true")
     args = parser.parse_args()
     if shutil.which("ffmpeg") is None:
-        parser.error("FFmpeg no está en PATH. Instálalo con brew install ffmpeg.")
+        parser.error("FFmpeg no está en PATH. Instala FFmpeg para tu sistema.")
     speech_engine = None
     if args.speech_engine is not None:
         if args.speech_model is None or (args.speech_engine == "whisper.cpp" and args.speech_binary is None):
