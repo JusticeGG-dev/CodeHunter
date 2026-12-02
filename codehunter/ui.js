@@ -12,6 +12,8 @@ const reasons = {
   code_shape: "parece un código", description: "contiene palabras de la descripción",
   context: "contiene palabras de la descripción en la misma línea OCR",
 };
+let subtitlePage = [];
+let relatedSubtitles = new Map();
 let reviewing;
 let pollTimer;
 let activeUpload;
@@ -126,6 +128,7 @@ function fields() {
   $("detail-field").hidden = engine === "paddle";
   $("level").disabled = engine === "paddle";
   $("workers").disabled = engine !== "vision";
+  $("auxiliary-tracks").disabled = remote && $("acquisition").value === "stream";
 }
 
 async function listJobs(preferred) {
@@ -218,6 +221,7 @@ function setJob(id) {
   $("selected-evidence").hidden = true;
   $("timeline").replaceChildren();
   $("results").hidden = true;
+  $("track-results").hidden = true;
   $("progress").hidden = true;
   $("cancel-job").hidden = true;
   $("analysis-status").textContent = "";
@@ -252,7 +256,8 @@ async function poll(id) {
         break;
       case "streaming":
       case "analyzing":
-        summary = (job.state === "streaming" ? "Analizando en streaming · " : "Analizando · ") + (job.analyzed || 0) + " fotogramas analizados · " +
+        summary = job.observing_tracks ? "Examinando audio y subtítulos…" :
+          (job.state === "streaming" ? "Analizando en streaming · " : "Analizando · ") + (job.analyzed || 0) + " fotogramas analizados · " +
           (job.found || 0) + " apariciones";
         setProgress(job.duration_ms ? Math.min(99, 100 * job.position_ms / job.duration_ms) : null);
         break;
@@ -271,6 +276,7 @@ async function poll(id) {
         hasClip = job.acquisition !== "stream";
         $("results").hidden = false;
         showWorkspace(job, result, route);
+        showTracks(result.multimodal);
         $("json-export").href = route + "/export.json";
         $("csv-export").href = route + "/export.csv";
         summary = "Análisis completado · " + result.analyzed + " / " + result.decoded +
@@ -317,6 +323,45 @@ function mib(bytes) {
 
 function percent(value) {
   return Math.round(100 * value) + " %";
+}
+
+function showTracks(observations = {}) {
+  const {audio, subtitles} = observations;
+  const issues = {absent: "El vídeo no contiene una pista compatible.",
+    unavailable: "Disponible con un archivo o una descarga completa."};
+  $("track-results").hidden = !audio && !subtitles;
+  $("track-results").open = false;
+  $("audio-result").hidden = !audio;
+  if (audio) $("audio-result").textContent = "Audio · " + (audio.state === "done"
+    ? audio.sample_rates.join(", ") + " Hz · " + audio.samples_per_channel.toLocaleString("es") + " muestras por canal"
+    : issues[audio.state] || audio.error);
+  $("subtitle-status").hidden = !subtitles;
+  if (subtitles) $("subtitle-status").textContent = "Subtítulos · " + (subtitles.state === "done"
+    ? subtitles.cues.length + " entradas" + (subtitles.contextual === false ? " · El cruce con OCR excede el límite del trabajo." : "")
+    : issues[subtitles.state] || subtitles.error);
+  subtitlePage = subtitles?.cues || [];
+  relatedSubtitles = new Map((subtitles?.related || []).map((item) => [item.detection_id, item]));
+  $("subtitle-list").replaceChildren();
+  appendSubtitles();
+}
+
+function appendSubtitles() {
+  const list = $("subtitle-list");
+  for (const cue of subtitlePage.slice(list.children.length, list.children.length + 50)) {
+    const item = document.createElement("li");
+    const text = timecode(cue.start_ms) + " · " + cue.text +
+      (cue.relevance == null ? "" : " · Relevancia " + percent(cue.relevance));
+    if (cue.start_ms == null || !hasClip) item.textContent = text;
+    else {
+      const position = document.createElement("button");
+      position.type = "button";
+      position.textContent = text;
+      position.addEventListener("click", () => seekAppearance(cue.start_ms));
+      item.append(position);
+    }
+    list.append(item);
+  }
+  $("more-subtitles").hidden = list.children.length === subtitlePage.length;
 }
 
 function showWorkspace(job, result, route) {
@@ -379,6 +424,9 @@ function focusAppearance(group, appearances, row) {
     const why = group.reasons.map((reason) => reasons[reason] || reason).join(", ");
     detail.push("Relevancia para la búsqueda " + percent(group.relevance) + (why ? " · " + why : ""));
   }
+  const context = relatedSubtitles.get(row.id);
+  if (context) detail.push("Contexto del subtítulo en este fotograma · " + subtitlePage[context.cue_index].text +
+    " · Relevancia con el contexto " + percent(context.relevance));
   $("preview-meta").textContent = detail.join(" · ");
   const choices = $("preview-appearances");
   $("preview-appearance-field").hidden = appearances.length < 2;
@@ -594,6 +642,8 @@ $("reference").addEventListener("change", async () => {
 });
 
 $("source").addEventListener("change", fields);
+$("acquisition").addEventListener("change", fields);
+$("more-subtitles").addEventListener("click", appendSubtitles);
 $("url").addEventListener("input", () => { $("permission").checked = false; });
 $("kind").addEventListener("change", fields);
 $("engines").addEventListener("change", fields);
@@ -681,6 +731,10 @@ $("import").addEventListener("submit", async (event) => {
   config.detail = !$("detail-field").hidden && $("detail").checked;
   config.reuse_identical = $("reuse-identical").checked;
   config.reuse_cache_mib = Number($("reuse-cache-mib").value);
+  if (!$("auxiliary-tracks").disabled) {
+    config.modalities = [["read-audio", "audio"], ["read-subtitles", "subtitles"]]
+      .filter(([id]) => $(id).checked).map(([, modality]) => modality).join(",");
+  }
   $("start").disabled = true;
   $("import-status").textContent = "Preparando vídeo…";
   try {

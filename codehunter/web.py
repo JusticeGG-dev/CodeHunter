@@ -26,6 +26,7 @@ from .decoding import FORMATS, DecodeError
 from .hls import HLSError, HLSVideo, is_hls
 from .results import group_detections, read_json, write_json
 from .search import tokens
+from .workspace_media import observe_workspace
 
 STATIC = Path(__file__).parent
 MAX_JSON = 8192
@@ -221,18 +222,23 @@ class Jobs:
                 last_update = 0
                 self.update(directory, job, state="analyzing")
                 result = scan(source, directory, job["config"], progress, checkpoint=checkpoint)
+            if job["config"].get("modalities"):
+                self.update(directory, job, observing_tracks=True)
+                result["multimodal"] = observe_workspace(source, result, job["config"], checkpoint, streaming=streaming)
             result["metrics"]["retained_source_bytes"] = 0 if streaming else source.stat().st_size
             result["metrics"]["queue_seconds"] = queue_seconds
             result["metrics"]["cpu_scope"] = "process"
             with self.lifecycle:
                 checkpoint()
                 write_json(directory / "result.json", result)
+                job.pop("observing_tracks", None)
                 self.update(directory, job, state="done", decoded=result["decoded"], analyzed=result["analyzed"],
                             position_ms=result["last_ms"], duration_ms=result["duration_ms"],
                             found=len(result["detections"]))
         except Exception as error:
             with self.lifecycle:
                 cancelled = event.is_set() or isinstance(error, Cancelled)
+                job.pop("observing_tracks", None)
                 try:
                     self.discard_incomplete(directory)
                     if cancelled:
