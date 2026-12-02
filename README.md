@@ -51,9 +51,9 @@ Exhaustive mode with reuse disabled calls OCR for each decoded frame. Exact-pixe
 ## Current development capabilities
 
 - [Intelligent Search](docs/intelligent-search.md) ranks grouped OCR appearances using a description and examples, including text extracted from a reference image. [Multimodal Workspace](docs/multimodal-search.md) adds embedded subtitles and [optional local speech](docs/voz-local.md) for stored files.
-- [HLS](docs/hls.md) reads authorized direct media playlists over HTTPS, including byte ranges. The opt-in monitor resumes independent fMP4 segments and persists the native track observations. Separate renditions, synchronization with an external live clock and official chat are open work.
+- [HLS](docs/hls.md) reads authorized direct media playlists over HTTPS, including byte ranges. The live CLI can read complete segments from an explicitly configured CDN origin. The opt-in monitor resumes independent fMP4 and persists native track observations. Public samples cover relative UTC-to-video timing and a recorded comparison of separate renditions. Durable acquisition of separate renditions, absolute live clock calibration and official chat remain open.
 - [SDK and MCP](docs/sdk-mcp.md) retrieve saved jobs, original evidence and monitor events. Operators can enable MCP submissions for explicitly listed source aliases.
-- [Local object detection](docs/objetos-locales.md) is an experimental CLI. Its annotated control and benchmarks describe the tested model and fixture. [Sustained OCR measurements](docs/validacion-wave-2.md) track precision, coverage and memory alongside throughput.
+- [Local object detection and whole-frame reference matching](docs/objetos-locales.md) are experimental CLI modes. The controls and benchmarks describe the tested models and fixtures. [Sustained OCR measurements](docs/validacion-wave-2.md) track precision, coverage and memory alongside throughput.
 
 ```sh
 python -m codehunter.hls_monitor 'https://example.invalid/authorized-media.m3u8' ./monitor.sqlite3 --authorized --multitrack
