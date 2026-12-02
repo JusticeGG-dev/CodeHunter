@@ -6,7 +6,7 @@ import av
 from .audio import decode_audio
 from .multimodal import search_text_observations
 from .search import RulesClassifier, SearchProfile, example_pattern, rank_text
-from .speech import transcribe_window
+from .speech import transcribe_recording
 from .subtitles import extract_subtitles
 
 
@@ -66,14 +66,16 @@ def subtitle_summary(source, result, profile, checkpoint):
 
 
 def speech_summary(source, result, subtitles, config, engine, language, checkpoint):
-    speech = transcribe_window(source, engine, language=language, checkpoint=checkpoint)
+    speech = transcribe_recording(source, engine, language=language, checkpoint=checkpoint)
     profile = SearchProfile.from_mapping(config["profile"]) if "profile" in config else None
     classifier = RulesClassifier(profile) if profile else None
     literals = example_pattern(profile.examples) if profile else None
     frames = sorted((row["timestamp_ms"], row["id"]) for row in result["detections"] if row["timestamp_ms"] is not None)
     times = [stamp for stamp, _ in frames]
     remaining = SPEECH_LINK_LIMIT
-    limited = False
+    correlate_subtitles = len(speech["segments"]) * len(subtitles) <= CONTEXT_PAIR_LIMIT
+    candidate_cues = subtitles if correlate_subtitles else ()
+    limited = not correlate_subtitles
     for segment in speech["segments"]:
         checkpoint()
         if classifier is not None:
@@ -88,7 +90,7 @@ def speech_summary(source, result, subtitles, config, engine, language, checkpoi
         remaining -= count
         limited |= first + count < last
         cues = []
-        for index, cue in enumerate(subtitles):
+        for index, cue in enumerate(candidate_cues):
             checkpoint()
             if cue["start_ms"] is None or cue["end_ms"] is None or start >= cue["end_ms"] or end <= cue["start_ms"]:
                 continue

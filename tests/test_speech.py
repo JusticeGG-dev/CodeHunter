@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from codehunter.acquisition import Cancelled
-from codehunter.speech import SpeechSegment, WhisperCPP, transcribe_window, vosk_segments, whisper_segments
+from codehunter.speech import SpeechSegment, WhisperCPP, transcribe_recording, transcribe_window, vosk_segments, whisper_segments
 
 
 class TestSpeech(unittest.TestCase):
@@ -51,6 +51,38 @@ class TestSpeech(unittest.TestCase):
     def test_limit_is_enforced_before_opening_media(self):
         with self.assertRaises(ValueError):
             transcribe_window("absent.mp4", None, duration_ms=30_001)
+
+    def test_recording_uses_bounded_overlapping_windows_and_marks_cutoff(self):
+        class FixtureEngine:
+            name = "fixture"
+
+            def __init__(self):
+                self.audio = []
+
+            def transcribe(engine, audio, *, language, checkpoint):
+                with wave.open(str(audio), "rb") as wav:
+                    engine.audio.append(wav.readframes(wav.getnframes()))
+                return [SpeechSegment("Café", 100, 200)]
+
+        with tempfile.TemporaryDirectory() as name:
+            wav_source = Path(name) / "three-seconds.wav"
+            source = wav_source.with_suffix(".mkv")
+            pcm = bytes(range(256)) * 375
+            with wave.open(str(wav_source), "wb") as wav:
+                wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+                wav.writeframes(pcm)
+            subprocess.run(["ffmpeg", "-v", "error", "-i", str(wav_source), "-c:a", "copy", str(source)],
+                           check=True, capture_output=True)
+            engine = FixtureEngine()
+            with patch("codehunter.speech.MAX_WINDOW_MS", 1000), patch("codehunter.speech.OVERLAP_MS", 200), \
+                    patch("codehunter.speech.MAX_RECORDING_MS", 2600):
+                speech = transcribe_recording(source, engine, language="es")
+            self.assertEqual((speech["samples"], speech["windows"], speech["coverage_limited"]), (41600, 3, True))
+            self.assertEqual(engine.audio, [pcm[:32000], pcm[25600:57600], pcm[51200:83200]])
+            self.assertEqual([(row["window"], row["start_ms"]) for row in speech["segments"]], [(1, 100), (2, 900), (3, 1700)])
+            with patch("codehunter.speech.MAX_WINDOW_MS", 1000), patch("codehunter.speech.OVERLAP_MS", 200):
+                speech = transcribe_recording(source, FixtureEngine(), language="es")
+            self.assertEqual((speech["samples"], speech["windows"], speech["coverage_limited"]), (48000, 4, False))
 
     def test_cancellation_stops_the_local_process(self):
         with tempfile.TemporaryDirectory() as name:

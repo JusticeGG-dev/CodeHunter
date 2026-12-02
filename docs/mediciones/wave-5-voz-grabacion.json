@@ -1,0 +1,161 @@
+{
+  "duration_seconds": 66,
+  "results": [
+    {
+      "engine": "whisper.cpp CPU",
+      "first_sample_seconds": "0",
+      "samples": 1056000,
+      "sample_rate": 16000,
+      "windows": 3,
+      "coverage_limited": false,
+      "segments": [
+        {
+          "window": 1,
+          "text": "Código azul confirmado, la caja contiene café verde.",
+          "engine_start_ms": 0,
+          "engine_end_ms": 5000,
+          "start_ms": 0,
+          "end_ms": 5000,
+          "timing": "estimated"
+        },
+        {
+          "window": 2,
+          "text": "Código azul confirmado, la caja contiene café verde.",
+          "engine_start_ms": 0,
+          "engine_end_ms": 7000,
+          "start_ms": 28000,
+          "end_ms": 35000,
+          "timing": "estimated"
+        },
+        {
+          "window": 1,
+          "text": "¡Cólico así!",
+          "engine_start_ms": 29000,
+          "engine_end_ms": 31000,
+          "start_ms": 29000,
+          "end_ms": 30000,
+          "timing": "clamped"
+        },
+        {
+          "window": 3,
+          "text": "Código azul confirmado, la caja contiene café verde.",
+          "engine_start_ms": 0,
+          "engine_end_ms": 8000,
+          "start_ms": 56000,
+          "end_ms": 64000,
+          "timing": "estimated"
+        }
+      ],
+      "seconds": 5.835,
+      "regions": [
+        "Código azul confirmado, la caja contiene café verde.",
+        "Código azul confirmado, la caja contiene café verde. ¡Cólico así!",
+        "Código azul confirmado, la caja contiene café verde."
+      ]
+    },
+    {
+      "engine": "whisper.cpp Metal",
+      "first_sample_seconds": "0",
+      "samples": 1056000,
+      "sample_rate": 16000,
+      "windows": 3,
+      "coverage_limited": false,
+      "segments": [
+        {
+          "window": 1,
+          "text": "Código azul confirmado, la caja contiene café verde.",
+          "engine_start_ms": 0,
+          "engine_end_ms": 5000,
+          "start_ms": 0,
+          "end_ms": 5000,
+          "timing": "estimated"
+        },
+        {
+          "window": 2,
+          "text": "Código azul confirmado, la caja contiene café verde.",
+          "engine_start_ms": 0,
+          "engine_end_ms": 7000,
+          "start_ms": 28000,
+          "end_ms": 35000,
+          "timing": "estimated"
+        },
+        {
+          "window": 1,
+          "text": "¡Cólico así!",
+          "engine_start_ms": 29000,
+          "engine_end_ms": 31000,
+          "start_ms": 29000,
+          "end_ms": 30000,
+          "timing": "clamped"
+        },
+        {
+          "window": 3,
+          "text": "Código azul confirmado, la caja contiene café verde.",
+          "engine_start_ms": 0,
+          "engine_end_ms": 8000,
+          "start_ms": 56000,
+          "end_ms": 64000,
+          "timing": "estimated"
+        }
+      ],
+      "seconds": 2.886,
+      "regions": [
+        "Código azul confirmado, la caja contiene café verde.",
+        "Código azul confirmado, la caja contiene café verde. ¡Cólico así!",
+        "Código azul confirmado, la caja contiene café verde."
+      ]
+    },
+    {
+      "engine": "Vosk CPU",
+      "first_sample_seconds": "0",
+      "samples": 1056000,
+      "sample_rate": 16000,
+      "windows": 3,
+      "coverage_limited": false,
+      "segments": [
+        {
+          "window": 1,
+          "text": "código azul confirmado la caja contiene café verde",
+          "engine_start_ms": 1740,
+          "engine_end_ms": 4800,
+          "start_ms": 1740,
+          "end_ms": 4800,
+          "timing": "estimated"
+        },
+        {
+          "window": 1,
+          "text": "código",
+          "engine_start_ms": 29520,
+          "engine_end_ms": 29910,
+          "start_ms": 29520,
+          "end_ms": 29910,
+          "timing": "estimated"
+        },
+        {
+          "window": 2,
+          "text": "código azul confirmado la caja contiene café verde",
+          "engine_start_ms": 1530,
+          "engine_end_ms": 4590,
+          "start_ms": 29530,
+          "end_ms": 32590,
+          "timing": "estimated"
+        },
+        {
+          "window": 3,
+          "text": "código azul confirmado la caja contiene café verde",
+          "engine_start_ms": 5220,
+          "engine_end_ms": 8280,
+          "start_ms": 61220,
+          "end_ms": 64280,
+          "timing": "estimated"
+        }
+      ],
+      "seconds": 4.031,
+      "regions": [
+        "código azul confirmado la caja contiene café verde",
+        "código código azul confirmado la caja contiene café verde",
+        "código azul confirmado la caja contiene café verde"
+      ]
+    }
+  ]
+}
