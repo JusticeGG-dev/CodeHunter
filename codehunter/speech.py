@@ -21,6 +21,10 @@ RATE = 16_000
 MAX_WINDOW_MS = 30_000
 MAX_ENGINE_OUTPUT = 512 * 1024
 MAX_CLOCK_DRIFT = Fraction(2, 1000)
+MAX_RECORDING_MS = 60 * 60 * 1000
+OVERLAP_MS = 2000
+MAX_RECORDING_SEGMENTS = 10_000
+MAX_RECORDING_TEXT_BYTES = 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -207,6 +211,12 @@ def transcribe_window(source, engine: SpeechEngine, *, start_ms=0, duration_ms=M
         audio = Path(temporary) / "window.wav"
         anchor, count = write_audio_window(source, audio, start, stop, checkpoint)
         hypotheses = engine.transcribe(audio, language=language, checkpoint=checkpoint)
+    segments = project_hypotheses(hypotheses, anchor, count, checkpoint)
+    return {"engine": engine.name, "first_sample_seconds": str(anchor), "samples": count,
+            "sample_rate": RATE, "segments": segments}
+
+
+def project_hypotheses(hypotheses, anchor, count, checkpoint):
     available_ms = Fraction(count * 1000, RATE)
     segments = []
     for hypothesis in hypotheses:
@@ -220,8 +230,88 @@ def transcribe_window(source, engine: SpeechEngine, *, start_ms=0, duration_ms=M
                          "start_ms": None if outside else round(anchor * 1000 + hypothesis.start_ms),
                          "end_ms": None if outside else round(anchor * 1000 + end),
                          "timing": "outside_audio" if outside else "clamped" if end != hypothesis.end_ms else "estimated"})
-    return {"engine": engine.name, "first_sample_seconds": str(anchor), "samples": count,
-            "sample_rate": RATE, "segments": segments}
+    return segments
+
+
+def recording_pcm(blocks, checkpoint):
+    resampler = av.AudioResampler(format="s16", layout="mono", rate=RATE)
+    origin = None
+    for block in blocks:
+        if block.timeline_origin is None or block.frame.pts is None or not block.frame.time_base:
+            raise ValueError("La pista de audio no conserva suficientes marcas temporales.")
+        origin = block.timeline_origin
+        for frame in resampler.resample(block.frame):
+            checkpoint()
+            yield frame.pts * frame.time_base - origin, frame
+    if origin is not None:
+        for frame in resampler.resample(None):
+            checkpoint()
+            yield frame.pts * frame.time_base - origin, frame
+
+
+def transcribe_recording(source, engine: SpeechEngine, *, language="auto", checkpoint=lambda: None):
+    """Decode once and recognize overlapping PCM windows with explicit coverage limits."""
+    if not re.fullmatch(r"(?:[a-z]{2,3}|auto)", language):
+        raise ValueError("Selecciona el código del idioma o auto.")
+    window_samples = MAX_WINDOW_MS * RATE // 1000
+    overlap_samples = OVERLAP_MS * RATE // 1000
+    stop = Fraction(MAX_RECORDING_MS, 1000)
+    buffer = bytearray()
+    segments = []
+    first = anchor = None
+    samples = windows = text_bytes = 0
+    pending = limited = False
+
+    def recognize(audio, count):
+        nonlocal windows, text_bytes
+        checkpoint()
+        with tempfile.TemporaryDirectory(prefix="codehunter-speech-") as temporary:
+            path = Path(temporary) / "window.wav"
+            with wave.open(str(path), "wb") as wav:
+                wav.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+                wav.writeframes(audio)
+            hypotheses = engine.transcribe(path, language=language, checkpoint=checkpoint)
+        windows += 1
+        for segment in project_hypotheses(hypotheses, anchor, count, checkpoint):
+            text_bytes += len(segment["text"].encode("utf-8"))
+            if len(segments) >= MAX_RECORDING_SEGMENTS or text_bytes > MAX_RECORDING_TEXT_BYTES:
+                raise ValueError("La transcripción supera el límite de resultados guardados.")
+            segments.append({"window": windows, **segment})
+
+    blocks = decode_audio(source, checkpoint=checkpoint)
+    try:
+        for position, frame in recording_pcm(blocks, checkpoint):
+            begin = max(0, ceil(-position * RATE))
+            if begin >= frame.samples:
+                continue
+            start = position + Fraction(begin, RATE)
+            end = min(frame.samples, ceil((stop - position) * RATE))
+            limited = end < frame.samples
+            if end <= begin:
+                break
+            if first is None:
+                first = anchor = start
+            if abs(start - (first + Fraction(samples, RATE))) > MAX_CLOCK_DRIFT:
+                raise ValueError("La grabación contiene una discontinuidad temporal en el audio.")
+            buffer.extend(bytes(frame.planes[0])[begin * 2:end * 2])
+            samples += end - begin
+            pending = True
+            while len(buffer) >= window_samples * 2:
+                recognize(buffer[:window_samples * 2], window_samples)
+                del buffer[:(window_samples - overlap_samples) * 2]
+                anchor += Fraction(window_samples - overlap_samples, RATE)
+                pending = len(buffer) > overlap_samples * 2
+            if limited:
+                break
+    finally:
+        blocks.close()
+    if not samples:
+        raise ValueError("La grabación no contiene audio con marcas temporales en el intervalo analizado.")
+    if pending:
+        recognize(buffer, len(buffer) // 2)
+    segments.sort(key=lambda row: (row["start_ms"] is None, row["start_ms"] or 0))
+    return {"engine": engine.name, "first_sample_seconds": str(first), "samples": samples,
+            "sample_rate": RATE, "windows": windows, "coverage_limited": limited, "segments": segments}
 
 
 def main():

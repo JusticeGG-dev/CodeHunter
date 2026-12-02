@@ -13,6 +13,7 @@ const reasons = {
   context: "contiene palabras de la descripción en la misma línea OCR",
 };
 let subtitlePage = [];
+let speechPage = [];
 let relatedSubtitles = new Map();
 let speechEngine;
 let reviewing;
@@ -346,19 +347,27 @@ function showTracks(observations = {}) {
   appendSubtitles();
   $("speech-status").hidden = !speech;
   $("speech-list").replaceChildren();
+  speechPage = speech?.segments || [];
   if (speech) $("speech-status").textContent = "Voz · " + (speech.state === "done"
-    ? speech.engine + " · " + speech.segments.length + " segmentos · marcas estimadas · primeros 30 s" +
+    ? speech.engine + " · " + speechPage.length + " segmentos · marcas estimadas" +
+      (speech.windows == null ? " · Primeros 30 s" : speech.coverage_limited ? " · Primera hora" : "") +
       (speech.link_limit_reached ? " · Se alcanzó el límite de vínculos." : "")
     : speech.error || issues[speech.state]);
-  for (const segment of speech?.segments || []) {
+  appendSpeech();
+}
+
+function appendSpeech() {
+  const list = $("speech-list");
+  for (const segment of speechPage.slice(list.children.length, list.children.length + 50)) {
     const links = [];
     if (segment.detection_ids?.length) links.push(segment.detection_ids.length + " apariciones OCR coincidentes");
     if (segment.subtitle_indices?.length) links.push(segment.subtitle_indices.length + " subtítulos coincidentes");
     if (segment.relevance != null) links.push("Relevancia " + percent(segment.relevance));
     if (segment.timing === "clamped") links.push("Intervalo ajustado al audio disponible");
     const text = [timecode(segment.start_ms), segment.text, ...links].join(" · ");
-    appendTimedItem($("speech-list"), text, segment.start_ms);
+    appendTimedItem(list, text, segment.start_ms);
   }
+  $("more-speech").hidden = list.children.length === speechPage.length;
 }
 
 function appendSubtitles() {
@@ -664,6 +673,7 @@ $("reference").addEventListener("change", async () => {
 $("source").addEventListener("change", fields);
 $("acquisition").addEventListener("change", fields);
 $("more-subtitles").addEventListener("click", appendSubtitles);
+$("more-speech").addEventListener("click", appendSpeech);
 $("url").addEventListener("input", () => { $("permission").checked = false; });
 $("kind").addEventListener("change", fields);
 $("engines").addEventListener("change", fields);

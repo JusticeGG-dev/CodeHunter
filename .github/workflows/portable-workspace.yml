@@ -7,7 +7,11 @@ on:
       - ".github/workflows/portable-workspace.yml"
       - "codehunter/evidence_lock.py"
       - "codehunter/web.py"
+      - "codehunter/workspace_media.py"
+      - "codehunter/speech.py"
       - "tests/test_portable_workspace.py"
+      - "tests/test_workspace_media.py"
+      - "tests/test_speech.py"
       - "requirements-paddle.txt"
   workflow_dispatch:
 
@@ -40,6 +44,6 @@ jobs:
           path = pathlib.Path(os.environ['RUNNER_TEMP']) / 'codehunter-ffmpeg'; path.mkdir();
           shutil.copy2(imageio_ffmpeg.get_ffmpeg_exe(), path / ('ffmpeg.exe' if os.name == 'nt' else 'ffmpeg'));
           open(os.environ['GITHUB_PATH'], 'a', encoding='utf-8').write(str(path) + '\n')"
-      - run: python -m unittest -v tests.test_portable_workspace
+      - run: python -m unittest -v tests.test_portable_workspace tests.test_speech tests.test_workspace_media
         env:
           PADDLE_PDX_CACHE_HOME: ${{ runner.temp }}/codehunter-paddle
