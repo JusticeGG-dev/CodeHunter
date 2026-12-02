@@ -33,6 +33,16 @@ def build_server(client):
         return client.list_events(job_id, after=after)
 
     @server.tool(annotations=readonly, structured_output=True)
+    def list_live_sources() -> dict[str, Any]:
+        """List configured local HLS acquisition monitors and their latest persisted state."""
+        return {"items": client.list_live_sources()}
+
+    @server.tool(annotations=readonly, structured_output=True)
+    def get_live_events(source_id: str, after: int = 0) -> dict[str, Any]:
+        """Replay retained acquisition batches from a configured local HLS monitor."""
+        return client.list_live_events(source_id, after=after)
+
+    @server.tool(annotations=readonly, structured_output=True)
     def get_results(job_id: str, limit: int = 30, offset: int = 0) -> dict[str, Any]:
         """Read a page of original OCR detections and summary counts."""
         result = client.get_results(job_id)

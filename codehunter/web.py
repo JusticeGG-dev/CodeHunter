@@ -8,6 +8,7 @@ import os
 import re
 import secrets
 import shutil
+import sqlite3
 import subprocess
 import threading
 import time
@@ -25,6 +26,7 @@ from .core import default_registry, scan, settings
 from .decoding import FORMATS, DecodeError
 from .evidence_lock import lock_workspace
 from .hls import HLSError, HLSVideo, is_hls
+from .hls_monitor import list_events as monitor_events, monitor_summary
 from .results import group_detections, read_json, write_json
 from .search import tokens
 from .speech import VoskCPU, WhisperCPP
@@ -437,6 +439,9 @@ class Handler(BaseHTTPRequestHandler):
             states = [self.jobs.status(path.parent) for path in self.jobs.root.glob("*/job.json")]
             self.json(sorted(states, key=lambda item: item["created"], reverse=True))
             return
+        if route == "/live" or route.startswith("/live/"):
+            self.live_route(route, query)
+            return
         match = JOB_PATH.fullmatch(route)
         if match is None:
             raise FileNotFoundError
@@ -445,10 +450,7 @@ class Handler(BaseHTTPRequestHandler):
         if not action:
             self.json(state)
         elif action == "events":
-            cursor, *repeated = parse_qs(query, keep_blank_values=True).get("after", ("0",))
-            if repeated or not re.fullmatch(r"[0-9]{1,14}", cursor):
-                raise ValueError("El cursor de eventos debe ser un entero no negativo.")
-            after = int(cursor)
+            after = event_cursor(query)
             events = [event for event in state.get("state_events", ()) if event["event_id"] > after]
             self.json({"events": events, "next_after": events[-1]["event_id"] if events else after,
                        "current_state": state["state"]})
@@ -492,6 +494,33 @@ class Handler(BaseHTTPRequestHandler):
             self.file(self.jobs.clip(directory, int(clip[1])), "video/mp4")
         else:
             raise FileNotFoundError
+
+    def live_route(self, route, query):
+        monitors = getattr(self.server, "monitors", {})
+        if route == "/live":
+            sources = []
+            for name, path in monitors.items():
+                try:
+                    status = monitor_summary(path)
+                except FileNotFoundError:
+                    status = {"state": "waiting", "next_sequence": None, "last_event": None}
+                except (sqlite3.Error, ValueError):
+                    status = {"state": "unavailable", "next_sequence": None, "last_event": None}
+                sources.append({"id": name, **status})
+            self.json(sources)
+            return
+        match = re.fullmatch(r"/live/([A-Za-z0-9][A-Za-z0-9_-]{0,39})/events", route)
+        if match is None or match[1] not in monitors:
+            raise FileNotFoundError
+        after = event_cursor(query)
+        try:
+            events = monitor_events(monitors[match[1]], after=after)
+        except FileNotFoundError:
+            events = []
+        except (sqlite3.Error, ValueError):
+            self.json({"error": "El registro local del directo no está disponible."}, 503)
+            return
+        self.json({"events": events, "next_after": events[-1]["event_id"] if events else after})
 
     def body_size(self, maximum):
         value = self.headers.get("Content-Length", "")
@@ -603,6 +632,13 @@ def csv_cell(value):
     return value
 
 
+def event_cursor(query):
+    cursor, *repeated = parse_qs(query, keep_blank_values=True).get("after", ("0",))
+    if repeated or not re.fullmatch(r"[0-9]{1,14}", cursor):
+        raise ValueError("El cursor de eventos debe ser un entero no negativo.")
+    return int(cursor)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Workspace local de CodeHunter")
     parser.add_argument("--port", type=int, default=8879)
@@ -614,6 +650,8 @@ def main():
     parser.add_argument("--speech-binary", type=Path)
     parser.add_argument("--speech-language", default="auto")
     parser.add_argument("--speech-accelerator", action="store_true")
+    parser.add_argument("--monitor", action="append", default=[], metavar="ID=SQLITE",
+                        help="Mostrar un registro local del monitor HLS en Directos.")
     args = parser.parse_args()
     if shutil.which("ffmpeg") is None:
         parser.error("FFmpeg no está en PATH. Instala FFmpeg para tu sistema.")
@@ -628,11 +666,20 @@ def main():
                              if args.speech_engine == "whisper.cpp" else VoskCPU(args.speech_model))
         except (ValueError, OSError) as error:
             parser.error(str(error))
+    monitors = {}
+    if len(args.monitor) > 16:
+        parser.error("Workspace admite hasta 16 registros locales de directos.")
+    for spec in args.monitor:
+        identifier, _, path = spec.partition("=")
+        if not path or identifier in monitors or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", identifier):
+            parser.error("Configura cada monitor con un ID único y una ruta SQLite, por ejemplo camara=directo.sqlite3.")
+        monitors[identifier] = Path(path).resolve()
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     except OSError as error:
         parser.error(f"No se pudo abrir el puerto local ({error}). Puedes usar --port 0.")
     with server:
+        server.monitors = monitors
         try:
             server.jobs = Jobs(args.data.resolve(), parallel_jobs=args.parallel_jobs,
                                speech_engine=speech_engine, speech_language=args.speech_language)

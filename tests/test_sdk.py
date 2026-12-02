@@ -9,15 +9,18 @@ from pathlib import Path
 from unittest.mock import patch
 
 from codehunter.core import scan
+from codehunter.hls_monitor import run_monitor
 from codehunter.sdk import Client, WorkspaceError
 from codehunter.web import Handler, Jobs
 from tests.test_codehunter import VIDEO
+from tests.test_hls import create_vod
+from tests.test_hls_live import rolling_origin, snapshot
 from tests.test_portable_evidence import FixtureEngine
 from tests.test_streaming import fixture_origin
 
 
 @contextmanager
-def workspace(root):
+def workspace(root, *, monitors=None):
     def scan_test(source, output, config, progress, *, checkpoint):
         return scan(source, output, config, progress, engine=FixtureEngine(), checkpoint=checkpoint)
 
@@ -25,6 +28,7 @@ def workspace(root):
         server.jobs = Jobs(root / "jobs")
         server.origin = f"http://127.0.0.1:{server.server_port}"
         server.token = "fixture-token"
+        server.monitors = {} if monitors is None else monitors
         thread = threading.Thread(target=server.serve_forever)
         thread.start()
         try:
@@ -36,6 +40,28 @@ def workspace(root):
 
 
 class TestWorkspaceSDK(unittest.TestCase):
+    def test_explicit_monitor_reports_and_replays_local_acquisition(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            state = root / "private.sqlite3"
+            with workspace(root, monitors={"camera": state}) as origin:
+                client = Client(origin)
+                self.assertEqual(client.list_live_sources(), [{"id": "camera", "state": "waiting",
+                                                               "next_sequence": None, "last_event": None}])
+                self.assertEqual(client.list_live_events("camera"), {"events": [], "next_after": 0})
+                media = create_vod(root, fragmented=True, seconds=1)
+                playlist = snapshot(100, (0,), closed=True, independent=True)
+                with rolling_origin(root, media, [playlist]) as (_, url):
+                    run_monitor(url, state, batch_segments=2, idle_limit=3)
+                summary, = client.list_live_sources()
+                self.assertEqual((summary["id"], summary["state"], summary["next_sequence"]), ("camera", "closed", 101))
+                self.assertNotIn(str(state), json.dumps(summary))
+                self.assertEqual(client.list_live_events("camera"), {"events": [summary["last_event"]], "next_after": 1})
+                self.assertEqual(client.list_live_events("camera", after=1)["events"], [])
+                with self.assertRaises(WorkspaceError) as error:
+                    client.list_live_events("unregistered")
+                self.assertEqual(error.exception.status, 404)
+
     def test_local_upload_polls_and_returns_original_evidence(self):
         with tempfile.TemporaryDirectory() as name, workspace(Path(name)) as origin:
             client = Client(origin)

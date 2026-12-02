@@ -37,7 +37,7 @@ const engineDescriptions = {
 
 function currentView() {
   const view = location.hash.slice(1);
-  return ["home", "import", "analysis", "history", "queue", "profiles", "engines-view"].includes(view) ? view : "home";
+  return ["home", "import", "analysis", "history", "queue", "live", "profiles", "engines-view"].includes(view) ? view : "home";
 }
 
 function showView() {
@@ -58,9 +58,10 @@ function showView() {
 async function refreshJobView() {
   clearTimeout(jobsTimer);
   const view = currentView();
-  if (!token || !["home", "history", "queue"].includes(view)) return;
+  if (!token || !["home", "history", "queue", "live"].includes(view)) return;
   try {
-    await listJobs();
+    if (view === "live") await listLive();
+    else await listJobs();
   } catch (error) {
     $(view + "-state").textContent = error.message;
   } finally {
@@ -69,6 +70,27 @@ async function refreshJobView() {
       jobsTimer = setTimeout(refreshJobView, 2500);
     }
   }
+}
+
+async function listLive() {
+  const sources = await api("/live");
+  const states = {waiting: "En espera del primer lote", observed: "Con lotes registrados",
+    closed: "Finalizado", unavailable: "Registro no disponible"};
+  $("live-state").textContent = sources.length ? "" : "Aún no hay monitores HLS configurados.";
+  $("live-list").replaceChildren(...sources.map((source) => {
+    const row = document.createElement("li");
+    const label = document.createElement("strong");
+    label.textContent = source.id;
+    const status = document.createElement("span");
+    const event = source.last_event;
+    const details = [states[source.state]];
+    if (event) details.push(event.decoded_frames + " fotogramas en el último lote",
+      "Último lote " + new Date(event.time * 1000).toLocaleTimeString("es"));
+    if (source.next_sequence != null) details.push("Próximo segmento " + source.next_sequence);
+    status.textContent = details.join(" · ");
+    row.append(label, status);
+    return row;
+  }));
 }
 
 async function api(path, options) {
