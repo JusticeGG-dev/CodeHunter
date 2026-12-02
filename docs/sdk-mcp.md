@@ -14,12 +14,13 @@ if result["detections"]:
     original_png = workspace.get_evidence(job, result["detections"][0]["image"])
 ```
 
-La consulta `watch()` entrega cambios del estado actual. El servidor guarda trabajos y resultados en su directorio local. La repetición de eventos, las suscripciones y la creación persistente de monitores requieren un contrato adicional.
+La consulta `watch()` entrega cambios del estado actual. `list_events(job, after=cursor)` repite las transiciones guardadas, también tras reiniciar Workspace. Conserva el `next_after` recibido para continuar desde ese punto. Los trabajos anteriores aportan los eventos que se hayan registrado desde la actualización. El estado temporal `cancelling` se consulta en el estado actual. La cancelación confirmada se registra como `cancelled`. Las suscripciones y los monitores persistentes de fuentes siguen pendientes.
 
 | Método y ruta | Función |
 | --- | --- |
 | `GET /jobs` | Listar trabajos |
 | `GET /jobs/{id}` | Consultar estado y configuración |
+| `GET /jobs/{id}/events?after=0` | Repetir transiciones de estado a partir de un cursor |
 | `GET /jobs/{id}/results` | Obtener resultados y observaciones |
 | `GET /jobs/{id}/frames/{name}` | Leer el PNG de evidencia |
 | `POST /jobs/file` | Importar los bytes de un archivo |
@@ -35,4 +36,4 @@ python -m pip install '.[mcp]'
 python -m codehunter.mcp --origin http://127.0.0.1:8879
 ```
 
-Configura un cliente MCP compatible con stdio para ejecutar ese comando con su Python y el servidor de Workspace ya iniciado. MCP expone `list_jobs`, `get_job`, `get_results` y `get_evidence`. Las listas utilizan `limit` y `offset`, y devuelven el total. La evidencia es el PNG original de hasta 8 MiB. Usa el SDK Python para crear trabajos o importar fuentes y para recuperar PNG más grandes. [SDK oficial de MCP](https://github.com/modelcontextprotocol/python-sdk)
+Configura un cliente MCP compatible con stdio para ejecutar ese comando con su Python y el servidor de Workspace ya iniciado. MCP expone `list_jobs`, `get_job`, `get_job_events`, `get_results` y `get_evidence`. Las listas de trabajos y detecciones usan `limit` y `offset`, y devuelven el total. `get_job_events` usa el cursor `after`. La evidencia es el PNG original de hasta 8 MiB. Usa el SDK Python para crear trabajos o importar fuentes y para recuperar PNG más grandes. [SDK oficial de MCP](https://github.com/modelcontextprotocol/python-sdk)

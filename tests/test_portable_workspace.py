@@ -48,6 +48,10 @@ def native_workspace(root):
                 log.seek(0)
                 raise RuntimeError(log.read())
             yield message.split()[-1]
+        except Exception as error:
+            log.seek(0)
+            error.add_note(log.read()[-6000:])
+            raise
         finally:
             if process.poll() is None:
                 process.terminate()

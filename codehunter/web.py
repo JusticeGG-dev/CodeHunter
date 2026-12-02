@@ -64,6 +64,7 @@ def remote_decode_failure(error, media, source_type, streaming):
 class Jobs:
     def __init__(self, root, parallel_jobs=1, *, speech_engine=None, speech_language="auto"):
         self.root = root
+        self.state_files = threading.Lock()
         root.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
             self.lock_file = os.fdopen(lock_workspace(root / ".lock"), "r+b")
@@ -71,12 +72,11 @@ class Jobs:
             raise ValueError("Otra instancia de CodeHunter ya usa esta carpeta de datos.") from None
         try:
             for path in root.glob("*/job.json"):
-                state = read_json(path)
+                state = self.read_job(path.parent)
                 if state["state"] in BUSY:
                     self.discard_incomplete(path.parent)
-                    state.update(state="failed", failure_phase=state["state"],
-                                 error="El programa se cerró antes de terminar el análisis.")
-                    write_json(path, state)
+                    self.update(path.parent, state, state="failed", failure_phase=state["state"],
+                                error="El programa se cerró antes de terminar el análisis.")
             self.executor = ThreadPoolExecutor(max_workers=parallel_jobs)
         except BaseException:
             self.lock_file.close()
@@ -95,15 +95,26 @@ class Jobs:
         directory = self.root / uuid.uuid4().hex
         directory.mkdir(mode=0o700)
         job = dict(id=directory.name, name=name, config=config, state=state, created=time.time())
+        job["state_events"] = [{"event_id": 1, "state": state, "time": job["created"]}]
         if acquisition is not None:
             job["acquisition"] = acquisition
         write_json(directory / "job.json", job)
         return directory, job
 
-    @staticmethod
-    def update(directory, job, **changes):
+    def read_job(self, directory):
+        with self.state_files:
+            return read_json(directory / "job.json")
+
+    def update(self, directory, job, **changes):
+        state = changes.get("state", job["state"])
+        if state != job["state"]:
+            events = job.get("state_events", [])
+            event_id = events[-1]["event_id"] + 1 if events else 1
+            changes["state_events"] = [*events, {"event_id": event_id, "state": state, "time": time.time()}]
+        # Windows cannot replace job.json while an HTTP status reader has it open.
+        with self.state_files:
+            write_json(directory / "job.json", {**job, **changes})
         job.update(changes)
-        write_json(directory / "job.json", job)
 
     @staticmethod
     def discard_incomplete(directory):
@@ -139,7 +150,7 @@ class Jobs:
 
     def status(self, directory):
         with self.lifecycle:
-            job = read_json(directory / "job.json")
+            job = self.read_job(directory)
             active = self.active.get(job["id"])
             if active and job["state"] in BUSY and active[0].is_set():
                 job["state"] = "cancelling"
@@ -147,7 +158,7 @@ class Jobs:
 
     def cancel(self, directory):
         with self.lifecycle:
-            job = read_json(directory / "job.json")
+            job = self.read_job(directory)
             if self.pending.pop(job["id"], None) is not None:
                 self.cancel_waiting(directory, job)
                 self.dispatch()
@@ -402,7 +413,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.access():
             return
         try:
-            self.get_route(urlsplit(self.path).path)
+            request = urlsplit(self.path)
+            self.get_route(request.path, request.query)
         except FileNotFoundError:
             self.json({"error": "Resultado o archivo inexistente."}, 404)
         except ValueError as error:
@@ -410,7 +422,7 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
-    def get_route(self, route):
+    def get_route(self, route, query=""):
         if route in ("/", "/ui.js", "/style.css"):
             file = STATIC / {"/": "index.html", "/ui.js": "ui.js", "/style.css": "style.css"}[route]
             self.send_payload(file.read_bytes(), mimetypes.guess_type(file)[0] + "; charset=utf-8")
@@ -432,6 +444,14 @@ class Handler(BaseHTTPRequestHandler):
         state = self.jobs.status(directory)
         if not action:
             self.json(state)
+        elif action == "events":
+            cursor, *repeated = parse_qs(query, keep_blank_values=True).get("after", ("0",))
+            if repeated or not re.fullmatch(r"[0-9]{1,14}", cursor):
+                raise ValueError("El cursor de eventos debe ser un entero no negativo.")
+            after = int(cursor)
+            events = [event for event in state.get("state_events", ()) if event["event_id"] > after]
+            self.json({"events": events, "next_after": events[-1]["event_id"] if events else after,
+                       "current_state": state["state"]})
         elif state["state"] != "done":
             raise FileNotFoundError
         elif action in ("results", "export.json", "export.csv"):
