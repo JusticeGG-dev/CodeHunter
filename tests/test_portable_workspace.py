@@ -64,6 +64,39 @@ def native_workspace(root):
             process.stdout.close()
 
 
+def browser_workspace(origin, video, result, hashes):
+    from playwright.sync_api import expect, sync_playwright
+
+    last = result["detections"][-1]
+    with sync_playwright() as playwright, playwright.chromium.launch(channel="chrome") as browser:
+        page = browser.new_page(viewport={"width": 1360, "height": 900})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(origin + "/#history")
+        page.get_by_role("button", name=video.name).click()
+        expect(page.locator("#workspace-title")).to_have_text(video.name)
+        marker = page.locator(f'#timeline button[data-appearance="{last["id"]}"]')
+        marker.focus()
+        page.keyboard.press("Enter")
+        expect(marker).to_have_attribute("aria-current", "true")
+        expect(page.locator("#preview-title")).to_have_text(last["text"])
+        page.wait_for_function("""time => {
+            const player = document.querySelector('#source-player');
+            const image = document.querySelector('#preview-frame');
+            return player.readyState >= 2 && Math.abs(player.currentTime - time) < 0.05 && image.naturalWidth > 0;
+        }""", arg=last["timestamp_ms"] / 1000)
+        evidence = page.request.get(page.locator("#preview-frame").evaluate("node => node.src"))
+        assert evidence.ok and hashlib.sha256(evidence.body()).hexdigest() == hashes[last["image"]]
+        media = page.locator(".workspace-media")
+        results = page.locator(".workspace-results")
+        assert results.bounding_box()["x"] > media.bounding_box()["x"]
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(marker).to_be_visible()
+        assert results.bounding_box()["y"] > media.bounding_box()["y"]
+        assert not errors, errors
+        return {"chrome": browser.version, "widths": [1360, 390], "seek_ms": last["timestamp_ms"], "original_png": True}
+
+
 class TestPortableWorkspace(unittest.TestCase):
     def test_existing_workspace_lock_blocks_second_writer_and_reopens(self):
         with tempfile.TemporaryDirectory() as name:
@@ -109,5 +142,7 @@ class TestPortableWorkspace(unittest.TestCase):
                     png = client.get_evidence(job, actual["image"])
                     self.assertEqual(png, (root / "reference" / "frames" / actual["image"]).read_bytes())
                     hashes[actual["image"]] = hashlib.sha256(png).hexdigest()
+                browser = (browser_workspace(origin, video, result, hashes)
+                           if os.environ.get("CODEHUNTER_TEST_NATIVE_BROWSER") == "1" else None)
             print(json.dumps({"platform": platform.platform(), "engine": "paddle", "frames": 8,
-                              "detections": len(result["detections"]), "png_sha256": hashes}))
+                              "detections": len(result["detections"]), "png_sha256": hashes, "browser": browser}))
