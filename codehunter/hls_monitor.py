@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .acquisition import SourceError, TransportError, https_url
 from .evidence_lock import lock_workspace
-from .hls import HLSError
+from .hls import HLSError, configured_media_origin
 from .hls_live import probe
 from .live_tracks import clock_deltas, presentation
 
@@ -74,7 +74,7 @@ def monitor_summary(path):
 
 
 def run_monitor(url, path, *, batch_segments, idle_limit, batches=None, on_event=lambda event: None,
-                checkpoint=lambda: None, multitrack=False):
+                checkpoint=lambda: None, multitrack=False, media_origins=()):
     """Commit each verified batch and its next sequence before notifying the caller."""
     if batches is not None and (type(batches) is not int or batches < 1):
         raise ValueError("El límite de lotes debe ser un entero positivo.")
@@ -106,7 +106,8 @@ def run_monitor(url, path, *, batch_segments, idle_limit, batches=None, on_event
                 checkpoint()
                 try:
                     result = probe(url, max_segments=batch_segments, idle_limit=idle_limit, cursor=cursor,
-                                   checkpoint=checkpoint, resumable=True, opened=remember_start, multitrack=multitrack)
+                                   checkpoint=checkpoint, resumable=True, opened=remember_start, multitrack=multitrack,
+                                   media_origins=media_origins)
                     break
                 except SourceError as error:
                     transient = (isinstance(error, TransportError) or isinstance(error.__cause__, TransportError) or
@@ -169,10 +170,11 @@ def main():
     parser.add_argument("--idle-seconds", type=int, default=30)
     parser.add_argument("--batches", type=int)
     parser.add_argument("--multitrack", action="store_true", help="Decodifica vídeo, audio y subtítulos de texto integrados.")
+    parser.add_argument("--media-origin", type=configured_media_origin, action="append", default=[])
     args = parser.parse_args()
     try:
         run_monitor(args.url, args.state, batch_segments=args.batch_segments, idle_limit=args.idle_seconds,
-                    batches=args.batches, multitrack=args.multitrack,
+                    batches=args.batches, multitrack=args.multitrack, media_origins=args.media_origin,
                     on_event=lambda event: print(json.dumps(event), flush=True))
     except KeyboardInterrupt:
         return

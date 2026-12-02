@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from codehunter.acquisition import HTTPSMedia
-from codehunter.hls import HLSError
+from codehunter.hls import HLSError, configured_media_origin
 from codehunter.hls_live import LiveHLSVideo, probe
 from codehunter.hls_monitor import list_events, run_monitor
 from tests.test_hls import SegmentOrigin, create_vod, hashes, hls_origin
@@ -46,6 +46,31 @@ def rolling_origin(directory, media, snapshots):
 
 
 class TestHLSLive(unittest.TestCase):
+    def test_explicit_cdn_origin_reads_complete_segments_and_leaves_ll_parts_unused(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            cdn_root, playlist_root = root / "cdn", root / "playlist"
+            cdn_root.mkdir()
+            playlist_root.mkdir()
+            media = create_vod(cdn_root, fragmented=True, seconds=2)
+            with hls_origin(cdn_root, media) as (cdn, _):
+                cdn_url = f"https://localhost:{cdn.server_port}"
+                playlist = snapshot(100, (0, 1), independent=True).decode()
+                playlist = playlist.replace('URI="init.mp4"', f'URI="{cdn_url}/init.mp4"')
+                playlist = playlist.replace("\nclip-", f"\n{cdn_url}/clip-")
+                playlist = playlist.replace("#EXT-X-VERSION:7", "#EXT-X-VERSION:9\n#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES\n"
+                                            "#EXT-X-PART-INF:PART-TARGET=0.25")
+                playlist += f'#EXT-X-PART:DURATION=0.25,URI="{cdn_url}/ignored.m4s"\n'
+                with hls_origin(playlist_root, {"/video.m3u8": playlist.encode()}, tls_from=cdn_root) as (_, url):
+                    with self.assertRaises(HLSError) as error:
+                        probe(url, max_segments=2, idle_limit=3)
+                    self.assertEqual(error.exception.code, "hls_origin")
+                    report = probe(url, max_segments=2, idle_limit=3, media_origins=[configured_media_origin(cdn_url)])
+                    self.assertEqual(report["decoded_frames"], 60)
+                    self.assertEqual(cdn.requests["/init.mp4"], 1)
+                    self.assertEqual(cdn.requests["/ignored.m4s"], 0)
+                    self.assertEqual([cdn.requests[f"/clip-{index:02}.m4s"] for index in range(2)], [1, 1])
+
     def test_sliding_playlist_retries_and_reads_every_segment_once(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)

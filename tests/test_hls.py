@@ -63,8 +63,8 @@ class RangedSegmentOrigin(SegmentOrigin):
 
 
 @contextmanager
-def hls_origin(root, media, handler=SegmentOrigin):
-    with fixture_origin(root, media, handler) as (origin, cert):
+def hls_origin(root, media, handler=SegmentOrigin, *, tls_from=None):
+    with fixture_origin(root, media, handler, tls_from=tls_from) as (origin, cert):
         origin.requests = Counter()
         with patch.dict(os.environ, SSL_CERT_FILE=str(cert)):
             yield origin, f"https://localhost:{origin.server_port}/video.m3u8"
