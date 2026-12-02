@@ -13,6 +13,7 @@ from .acquisition import SourceError, TransportError, https_url
 from .evidence_lock import lock_workspace
 from .hls import HLSError
 from .hls_live import probe
+from .live_tracks import clock_deltas, presentation
 
 
 EVENT_RETENTION = 1024
@@ -66,7 +67,7 @@ def monitor_summary(path):
 
 
 def run_monitor(url, path, *, batch_segments, idle_limit, batches=None, on_event=lambda event: None,
-                checkpoint=lambda: None):
+                checkpoint=lambda: None, multitrack=False):
     """Commit each verified batch and its next sequence before notifying the caller."""
     if batches is not None and (type(batches) is not int or batches < 1):
         raise ValueError("El límite de lotes debe ser un entero positivo.")
@@ -80,6 +81,8 @@ def run_monitor(url, path, *, batch_segments, idle_limit, batches=None, on_event
         cursor = int(source[1]) if source else None
         saved = db.execute("SELECT payload FROM events ORDER BY id DESC LIMIT 1").fetchone()
         previous = json.loads(saved[0]) if saved else None
+        if previous is not None and bool(previous.get("multitrack")) != multitrack:
+            raise ValueError("El modo de pistas debe coincidir con el del estado guardado.")
 
         def remember_start(start):
             nonlocal cursor
@@ -96,7 +99,7 @@ def run_monitor(url, path, *, batch_segments, idle_limit, batches=None, on_event
                 checkpoint()
                 try:
                     result = probe(url, max_segments=batch_segments, idle_limit=idle_limit, cursor=cursor,
-                                   checkpoint=checkpoint, resumable=True, opened=remember_start)
+                                   checkpoint=checkpoint, resumable=True, opened=remember_start, multitrack=multitrack)
                     break
                 except SourceError as error:
                     transient = (isinstance(error, TransportError) or isinstance(error.__cause__, TransportError) or
@@ -121,6 +124,18 @@ def run_monitor(url, path, *, batch_segments, idle_limit, batches=None, on_event
                 current_date = result["program_date_time"]["first_segment_utc"]
                 result["program_date_time"]["increases_from_previous_batch"] = (
                     previous_date < current_date if previous_date and current_date else None)
+            if multitrack:
+                watermarks = dict(previous.get("track_watermarks", {})) if previous else {}
+                for track in result["multitrack"]["tracks"]:
+                    if track["first"] is None:
+                        continue
+                    key = str(track["stream_index"])
+                    if key in watermarks and presentation(track["first"]) <= presentation(watermarks[key]):
+                        raise HLSError("hls_track_timestamps", "Un lote repitió o retrocedió los PTS de una pista guardada.")
+                    watermarks[key] = track["last"]
+                result["track_watermarks"] = watermarks
+                anchors = result["multitrack"]["clock_candidates"]
+                result["last_clock_candidate"] = clock_deltas(anchors, previous.get("last_clock_candidate") if previous else None)
             cursor += result["segments"]
             event = {**result, "next_sequence": cursor, "reconnects": reconnects, "time": time.time(),
                      "ready_wall_seconds_with_recovery": time.monotonic() - batch_started}
@@ -146,10 +161,12 @@ def main():
     parser.add_argument("--batch-segments", type=int, default=3)
     parser.add_argument("--idle-seconds", type=int, default=30)
     parser.add_argument("--batches", type=int)
+    parser.add_argument("--multitrack", action="store_true", help="Decodifica vídeo, audio y subtítulos de texto integrados.")
     args = parser.parse_args()
     try:
         run_monitor(args.url, args.state, batch_segments=args.batch_segments, idle_limit=args.idle_seconds,
-                    batches=args.batches, on_event=lambda event: print(json.dumps(event), flush=True))
+                    batches=args.batches, multitrack=args.multitrack,
+                    on_event=lambda event: print(json.dumps(event), flush=True))
     except KeyboardInterrupt:
         return
     except (ValueError, OSError, sqlite3.Error) as error:

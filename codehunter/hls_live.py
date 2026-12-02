@@ -7,6 +7,7 @@ import time
 from .acquisition import HTTPSMedia, SourceError, TransportError
 from .decoding import DecodeError, decoded_video
 from .hls import HLSError, HLSVideo, PLAYLIST_LIMIT, read_playlist
+from .live_tracks import MAX_MULTITRACK_SEGMENTS, read_live_tracks
 
 
 class LiveHLSVideo(HLSVideo):
@@ -106,25 +107,37 @@ class LiveHLSVideo(HLSVideo):
 
 
 def probe(url, *, max_segments, idle_limit, checkpoint=lambda: None, cursor=None, resumable=False,
-          opened=lambda sequence: None):
+          opened=lambda sequence: None, multitrack=False):
+    if multitrack and not 1 <= max_segments <= MAX_MULTITRACK_SEGMENTS:
+        raise ValueError(f"El modo multipista admite lotes de hasta {MAX_MULTITRACK_SEGMENTS} segmentos.")
     started = time.monotonic()
     headers = {"User-Agent": "CodeHunter HLS probe"}
     with HTTPSMedia(url, headers, checkpoint, streaming=False, max_bytes=PLAYLIST_LIMIT) as manifest:
         source = LiveHLSVideo(manifest, headers, checkpoint, max_segments=max_segments, idle_limit=idle_limit,
-                              cursor=cursor, resumable=resumable)
+                              cursor=cursor, resumable=resumable or multitrack)
     source.playlist_seconds = time.monotonic() - started
     opened(source.start_sequence)
     if source.complete():
         return {"start_sequence": source.start_sequence, "segments": 0, "closed": True}
-    count = 0
-    first = last = first_frame_seconds = None
-    with decoded_video(source, checkpoint) as video:
-        for frame in video.frames:
-            last = {"pts": frame.pts, "time_base": str(frame.time_base)}
-            if first is None:
-                first = last
-                first_frame_seconds = time.monotonic() - started
-            count += 1
+    extras = {}
+    if multitrack:
+        media = read_live_tracks(source)
+        if media.video_index is None:
+            raise DecodeError("La lista terminó sin proporcionar un segmento de vídeo.")
+        track = media.tracks[media.video_index]
+        count, first, last = track["units"], track["first"], track["last"]
+        first_frame_seconds = media.first_frame_at - started
+        extras["multitrack"] = media.result()
+    else:
+        count = 0
+        first = last = first_frame_seconds = None
+        with decoded_video(source, checkpoint) as video:
+            for frame in video.frames:
+                last = {"pts": frame.pts, "time_base": str(frame.time_base)}
+                if first is None:
+                    first = last
+                    first_frame_seconds = time.monotonic() - started
+                count += 1
     if not count:
         raise DecodeError("FFmpeg no pudo decodificar ningún fotograma del directo.")
     elapsed = time.monotonic() - started
@@ -144,18 +157,21 @@ def probe(url, *, max_segments, idle_limit, checkpoint=lambda: None, cursor=None
             "decode_and_overhead_seconds": max(0, elapsed - acquisition - source.wait_seconds),
             "program_date_time": programme_time,
             "playlist_loads": source.playlist_loads,
-            "playlist_retries": source.playlist_retries, "segment_retries": source.retries, "media_bytes": source.bytes_read}
+            "playlist_retries": source.playlist_retries, "segment_retries": source.retries, "media_bytes": source.bytes_read,
+            **extras}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url")
     parser.add_argument("--authorized", action="store_true", required=True)
-    parser.add_argument("--segments", type=int, default=20)
+    parser.add_argument("--segments", type=int)
     parser.add_argument("--idle-seconds", type=int, default=30)
+    parser.add_argument("--multitrack", action="store_true", help="Decodifica pistas de segmentos fMP4 independientes.")
     args = parser.parse_args()
     try:
-        print(json.dumps(probe(args.url, max_segments=args.segments, idle_limit=args.idle_seconds)))
+        max_segments = args.segments if args.segments is not None else (3 if args.multitrack else 20)
+        print(json.dumps(probe(args.url, max_segments=max_segments, idle_limit=args.idle_seconds, multitrack=args.multitrack)))
     except HLSError as error:
         parser.error(f"{error.code}: {error}")
     except (SourceError, ValueError, OSError) as error:
