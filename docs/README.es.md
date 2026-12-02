@@ -67,9 +67,9 @@ python -m codehunter.hls_monitor 'https://example.invalid/media-autorizada.m3u8'
 python -m codehunter.web --monitor camara=./monitor.sqlite3
 ```
 
-Sustituye la URL de ejemplo por una lista multimedia propia o autorizada con fMP4 independiente. **Directos** muestra el último lote y las pistas recogidas. El modo multipista conserva los PTS nativos y las fechas UTC declaradas por la lista. La calibración con un reloj externo y el chat oficial requieren validación propia. En los archivos guardados, se puede activar [voz local](voz-local.md) y [subtítulos](subtitles.md) por trabajo.
+Sustituye la URL de ejemplo por una lista multimedia propia o autorizada con fMP4 independiente. **Directos** muestra el último lote y las pistas recogidas. El modo multipista conserva los PTS nativos y las fechas UTC declaradas por la lista. La CLI de adquisición puede leer segmentos completos desde un CDN autorizado explícitamente. Las muestras públicas documentan coherencia relativa entre UTC y PTS de vídeo y un control grabado de rendiciones separadas. Quedan pendientes su adquisición persistente, la calibración absoluta del reloj y el chat oficial. En los archivos guardados, se puede activar [voz local](voz-local.md) y [subtítulos](subtitles.md) por trabajo.
 
-El [SDK y MCP](sdk-mcp.md) consultan trabajos, evidencia y eventos por cursor. MCP habilita envíos solo si quien inicia el servidor configura una lista de alias autorizados. El detector local de objetos está disponible como [control experimental](objetos-locales.md).
+El [SDK y MCP](sdk-mcp.md) consultan trabajos, evidencia y eventos por cursor. MCP habilita envíos solo si quien inicia el servidor configura una lista de alias autorizados. La detección local de objetos y la coincidencia de fotogramas completos mediante referencia están disponibles como [controles experimentales por CLI](objetos-locales.md).
 
 ## Precisión y límites
 

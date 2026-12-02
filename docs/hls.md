@@ -16,7 +16,7 @@ La muestra de desarrollo Bip Bop de Apple se comprobó también por HTTPS. La va
 python -m codehunter.hls_live 'https://fuente-autorizada.example/media.m3u8' --authorized --segments 20
 ```
 
-Este control abre una lista multimedia del mismo origen, empieza por su primer segmento disponible y consulta nuevas versiones según el ritmo de la lista. Deduplica por secuencia, reintenta consultas transitorias y termina si la ventana se desplaza más allá de un segmento esperado. El JSON informa fotogramas, PTS, tiempo al primer fotograma y reintentos. El control limita el número de segmentos, bytes y espera sin datos. El lector conserva los límites de formatos y cifrado descritos arriba.
+Este control abre una lista multimedia, empieza por su primer segmento disponible y consulta nuevas versiones según el ritmo de la lista. Deduplica por secuencia, reintenta consultas transitorias y termina si la ventana se desplaza más allá de un segmento esperado. El JSON informa fotogramas, PTS, tiempo al primer fotograma y reintentos. El control limita el número de segmentos, bytes y espera sin datos. El lector mantiene los límites de formatos y cifrado descritos arriba. El origen de medios predeterminado es el de la lista.
 
 En la CLI, `--media-origin https://medios.example` autoriza un origen de medios exacto para listas que usan un CDN separado. El origen se configura sin ruta ni consulta y puede repetirse. Cada petición restringe redirecciones al mismo origen del recurso seleccionado. En una lista LL-HLS se leen los segmentos completos `EXTINF`. Las partes incompletas, las pistas de descarga anticipada y las sugerencias de recarga sirven como metadatos de la lista. El modo conserva el sondeo acotado y rechaza saltos delta, discontinuidades y cifrado. [Ejemplo público de directo de Mux](https://www.mux.com/docs/guides/player-core-functionality)
 
@@ -33,7 +33,7 @@ python -m codehunter.hls_monitor 'https://fuente-autorizada.example/media.m3u8' 
 
 El monitor optativo requiere MP4 fragmentado con `#EXT-X-INDEPENDENT-SEGMENTS`. Sigue la lista por lotes hasta el final, una cancelación o un fallo. El parámetro `--batches` permite acotar una sesión. SQLite conserva el siguiente número de secuencia y hasta 1.024 eventos de lotes verificados. El cursor inicial se fija antes de decodificar. Una interrupción del proceso puede obligar a decodificar de nuevo el lote en curso. Cada lote se notifica después de guardar su evento y su cursor en una misma transacción. `list_events(path, after=cursor)` permite recuperar los eventos retenidos. El archivo guarda una huella de la URL y exige iniciar la reanudación con la misma fuente.
 
-El monitor reintenta errores transitorios de conexión y tiempos de espera. Si la lista perdió el segmento esperado, cambió de inicialización o repitió PTS, el monitor se detiene y conserva el último cursor. Los datos de prueba distinguen el tiempo de adquisición de listas, cabecera y segmentos, la espera entre consultas, la decodificación con su sobrecarga y el tiempo para guardar y entregar el evento a un proceso local. Los eventos informan de adquisición de vídeo. Las observaciones multimodales, el envío remoto de notificaciones y el chat quedan pendientes de validación.
+El monitor reintenta errores transitorios de conexión y tiempos de espera. Si la lista perdió el segmento esperado, cambió de inicialización o repitió PTS, el monitor se detiene y conserva el último cursor. Los datos de prueba distinguen el tiempo de adquisición de listas, cabecera y segmentos, la espera entre consultas, la decodificación con su sobrecarga y el tiempo para guardar y entregar el evento a un proceso local. Los eventos registran la adquisición y, con el modo multipista, las observaciones nativas descritas abajo. Las notificaciones remotas y el chat siguen pendientes.
 
 En el control de dos procesos separados y cuatro segmentos locales, el primer lote quedó listo en 0,026 s y el segundo en 0,566 s tras un HTTP 503 y un reintento. Guardar y entregar cada evento local tardó 0,4 y 1,3 ms. El segundo proceso empezó en la secuencia 102. Los cuatro segmentos se solicitaron una vez y los dos lotes decodificaron 60 fotogramas cada uno. Los tiempos dependen de la fuente y el hardware. [Datos del control](mediciones/wave-6-hls-monitor.json)
 
@@ -41,7 +41,7 @@ Los eventos conservan `EXT-X-PROGRAM-DATE-TIME` explícito del primer y último 
 
 El modo optativo `--multitrack` del monitor decodifica vídeo, audio y subtítulos de texto integrados del mismo fMP4. Usa una descarga por segmento y conserva los PTS nativos, los límites observados de cada pista y los subtítulos con sus pistas de vídeo y audio temporalmente solapadas. El archivo SQLite incluye los textos de los subtítulos seleccionados y el cursor por pista. La fuente original se procesa en memoria. El modo admite hasta 16 segmentos por lote, 16 pistas y 128 subtítulos con hasta 16 KiB de texto total. Si el origen excede un límite o retrocede una pista, el monitor conserva el último cursor confirmado y se detiene. Usa un registro nuevo para cambiar entre vídeo y multipista.
 
-Las `clock_candidates` comparan el menor PTS observado en cada segmento con la fecha UTC declarada. `delta_residual_us` mide la diferencia entre el intervalo declarado de dos etiquetas y el intervalo entre sus PTS candidatos. El campo describe la coherencia del origen. Aún requiere comparar con un reloj independiente antes de sincronizar chat o notificaciones por fotograma. La lectura multipista cubre las pistas integradas en la misma lista fMP4. Las rendiciones separadas y el reconocimiento de voz en directo quedan fuera de este control.
+Las `clock_candidates` comparan el menor PTS observado en cada segmento con la fecha UTC declarada. `delta_residual_us` mide la diferencia entre el intervalo declarado de dos etiquetas y el intervalo entre sus PTS candidatos. El campo describe la coherencia del origen. Aún requiere comparar con un reloj independiente antes de sincronizar chat o notificaciones por fotograma. La lectura multipista cubre las pistas integradas en la misma lista fMP4. Las rendiciones separadas y el reconocimiento de voz en directo quedan fuera de este modo.
 
 ## Directos en Workspace
 
@@ -52,3 +52,13 @@ python -m codehunter.web --monitor camara=./monitor.sqlite3
 Configura un identificador local por registro y abre **Directos**. Workspace lee la base del monitor y muestra el último lote y el próximo segmento registrado. El proceso de adquisición se inicia con `codehunter.hls_monitor`. Una fila con lotes registrados indica la última observación guardada. Puedes repetir eventos desde la API local, el SDK Python o MCP. [SDK y MCP](sdk-mcp.md)
 
 Cuando el monitor usa `--multitrack`, la fila muestra las pistas y los subtítulos guardados en el último lote. Los clientes locales pueden esperar nuevos lotes por cursor mediante `wait_ms`. [Entrega de eventos](sdk-mcp.md)
+
+## Control externo de rendiciones separadas
+
+```sh
+python -m tests.benchmark_apple_hls_renditions
+```
+
+El control selecciona explícitamente las listas de vídeo AVC, audio AAC en inglés y subtítulos WebVTT en inglés de la muestra pública Bip Bop fMP4. Lee dos segmentos por lista y genera un informe JSON. CodeHunter valida los rangos fMP4. PyAV decodifica por separado el vídeo y el audio y lee las marcas locales WebVTT. El arnés aplica el `X-TIMESTAMP-MAP` explícito de esta muestra. [Ejemplos HLS de Apple](https://developer.apple.com/streaming/examples/) · [WebVTT en HLS](https://www.rfc-editor.org/rfc/rfc8216#section-3.5)
+
+Se observaron 360 fotogramas, 575.488 muestras por canal y 12 subtítulos. Las secuencias de vídeo y audio eran 1 y 2, y las de subtítulos eran 0 y 1 para los mismos periodos observados. El audio empezaba unos 77 y 83 ms antes del primer fotograma de cada segmento. El primer subtítulo de cada segmento empezaba unos 25 y 33 ms antes del primer fotograma según el mapa. El control muestra por qué la integración debe conservar el origen de cada pista y alinear intervalos sin emparejar listas por número de secuencia. La muestra es grabada y carece de etiquetas UTC. [Datos del control](mediciones/wave-6-hls-rendiciones-apple.json)

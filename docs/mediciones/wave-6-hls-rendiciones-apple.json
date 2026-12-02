@@ -1,0 +1,235 @@
+{
+  "source": "Apple Developer Bip Bop fMP4",
+  "source_documentation": "https://developer.apple.com/streaming/examples/",
+  "pyav": "19.0.2",
+  "mode": "bounded control with manually selected public media playlists",
+  "video": {
+    "relative_playlist": "v2/prog_index.m3u8",
+    "initialization_bytes": 719,
+    "segments": [
+      {
+        "sequence": 1,
+        "received_bytes": 274201,
+        "units": 180,
+        "first": {
+          "pts": 301000,
+          "time_base": "1/30000",
+          "seconds_exact": "301/30"
+        },
+        "last": {
+          "pts": 480000,
+          "time_base": "1/30000",
+          "seconds_exact": "16"
+        },
+        "program_date_time": null
+      },
+      {
+        "sequence": 2,
+        "received_bytes": 280451,
+        "units": 180,
+        "first": {
+          "pts": 481000,
+          "time_base": "1/30000",
+          "seconds_exact": "481/30"
+        },
+        "last": {
+          "pts": 660000,
+          "time_base": "1/30000",
+          "seconds_exact": "22"
+        },
+        "program_date_time": null
+      }
+    ]
+  },
+  "audio": {
+    "relative_playlist": "a1/prog_index.m3u8",
+    "initialization_bytes": 616,
+    "segments": [
+      {
+        "sequence": 1,
+        "received_bytes": 121090,
+        "units": 281,
+        "first": {
+          "pts": 477888,
+          "time_base": "1/48000",
+          "seconds_exact": "2489/250"
+        },
+        "last": {
+          "pts": 764608,
+          "time_base": "1/48000",
+          "seconds_exact": "11947/750"
+        },
+        "program_date_time": null,
+        "samples_per_channel": 287744
+      },
+      {
+        "sequence": 2,
+        "received_bytes": 121201,
+        "units": 281,
+        "first": {
+          "pts": 765632,
+          "time_base": "1/48000",
+          "seconds_exact": "11963/750"
+        },
+        "last": {
+          "pts": 1052352,
+          "time_base": "1/48000",
+          "seconds_exact": "5481/250"
+        },
+        "program_date_time": null,
+        "samples_per_channel": 287744
+      }
+    ]
+  },
+  "subtitles": {
+    "relative_playlist": "s1/en/prog_index.m3u8",
+    "segments": [
+      {
+        "sequence": 0,
+        "received_bytes": 351,
+        "program_date_time": null,
+        "x_timestamp_map_mpegts": 900000,
+        "x_timestamp_map_local": "00:00:00.000",
+        "cues": [
+          {
+            "start": {
+              "pts": 8,
+              "time_base": "1/1000",
+              "seconds_exact": "1/125"
+            },
+            "duration_seconds_exact": "123/125",
+            "mapped_start_seconds_exact": "1251/125"
+          },
+          {
+            "start": {
+              "pts": 1000,
+              "time_base": "1/1000",
+              "seconds_exact": "1"
+            },
+            "duration_seconds_exact": "124/125",
+            "mapped_start_seconds_exact": "11"
+          },
+          {
+            "start": {
+              "pts": 2000,
+              "time_base": "1/1000",
+              "seconds_exact": "2"
+            },
+            "duration_seconds_exact": "124/125",
+            "mapped_start_seconds_exact": "12"
+          },
+          {
+            "start": {
+              "pts": 3000,
+              "time_base": "1/1000",
+              "seconds_exact": "3"
+            },
+            "duration_seconds_exact": "124/125",
+            "mapped_start_seconds_exact": "13"
+          },
+          {
+            "start": {
+              "pts": 4000,
+              "time_base": "1/1000",
+              "seconds_exact": "4"
+            },
+            "duration_seconds_exact": "124/125",
+            "mapped_start_seconds_exact": "14"
+          },
+          {
+            "start": {
+              "pts": 5000,
+              "time_base": "1/1000",
+              "seconds_exact": "5"
+            },
+            "duration_seconds_exact": "124/125",
+            "mapped_start_seconds_exact": "15"
+          }
+        ]
+      },
+      {
+        "sequence": 1,
+        "received_bytes": 354,
+        "program_date_time": null,
+        "x_timestamp_map_mpegts": 900000,
+        "x_timestamp_map_local": "00:00:00.000",
+        "cues": [
+          {
+            "start": {
+              "pts": 6000,
+              "time_base": "1/1000",
+              "seconds_exact": "6"
+            },
+            "duration_seconds_exact": "124/125",
+            "mapped_start_seconds_exact": "16"
+          },
+          {
+            "start": {
+              "pts": 7000,
+              "time_base": "1/1000",
+              "seconds_exact": "7"
+            },
+            "duration_seconds_exact": "124/125",
+            "mapped_start_seconds_exact": "17"
+          },
+          {
+            "start": {
+              "pts": 8000,
+              "time_base": "1/1000",
+              "seconds_exact": "8"
+            },
+            "duration_seconds_exact": "124/125",
+            "mapped_start_seconds_exact": "18"
+          },
+          {
+            "start": {
+              "pts": 9000,
+              "time_base": "1/1000",
+              "seconds_exact": "9"
+            },
+            "duration_seconds_exact": "124/125",
+            "mapped_start_seconds_exact": "19"
+          },
+          {
+            "start": {
+              "pts": 10000,
+              "time_base": "1/1000",
+              "seconds_exact": "10"
+            },
+            "duration_seconds_exact": "124/125",
+            "mapped_start_seconds_exact": "20"
+          },
+          {
+            "start": {
+              "pts": 11000,
+              "time_base": "1/1000",
+              "seconds_exact": "11"
+            },
+            "duration_seconds_exact": "99/100",
+            "mapped_start_seconds_exact": "21"
+          }
+        ]
+      }
+    ]
+  },
+  "clock_comparisons": [
+    {
+      "sequences": [
+        1,
+        1,
+        0
+      ],
+      "audio_first_minus_video_first_seconds_exact": "-29/375",
+      "cue_first_minus_video_first_seconds_exact": "-19/750"
+    },
+    {
+      "sequences": [
+        2,
+        2,
+        1
+      ],
+      "audio_first_minus_video_first_seconds_exact": "-31/375",
+      "cue_first_minus_video_first_seconds_exact": "-1/30"
+    }
+  ]
+}
