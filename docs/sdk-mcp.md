@@ -14,7 +14,7 @@ if result["detections"]:
     original_png = workspace.get_evidence(job, result["detections"][0]["image"])
 ```
 
-La consulta `watch()` entrega cambios del estado actual. `list_events(job, after=cursor)` repite las transiciones guardadas, también tras reiniciar Workspace. Conserva el `next_after` recibido para continuar desde ese punto. Los trabajos anteriores aportan los eventos que se hayan registrado desde la actualización. El estado temporal `cancelling` se consulta en el estado actual. La cancelación confirmada se registra como `cancelled`. Las suscripciones y los monitores persistentes de fuentes siguen pendientes.
+La consulta `watch()` entrega cambios del estado actual. `list_events(job, after=cursor)` repite las transiciones guardadas, también tras reiniciar Workspace. Conserva el `next_after` recibido para continuar desde ese punto. Los trabajos anteriores aportan los eventos que se hayan registrado desde la actualización. El estado temporal `cancelling` se consulta en el estado actual. La cancelación confirmada se registra como `cancelled`. Las suscripciones remotas para trabajos quedan pendientes. Los monitores HLS locales tienen sus propios recursos.
 
 | Método y ruta | Función |
 | --- | --- |
