@@ -249,6 +249,16 @@ def recording_pcm(blocks, checkpoint):
             yield frame.pts * frame.time_base - origin, frame
 
 
+def recognize_pcm(audio, engine: SpeechEngine, *, language, checkpoint):
+    """Call a local engine with one bounded, mono signed 16-bit PCM window."""
+    with tempfile.TemporaryDirectory(prefix="codehunter-speech-") as temporary:
+        path = Path(temporary) / "window.wav"
+        with wave.open(str(path), "wb") as wav:
+            wav.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+            wav.writeframes(audio)
+        return engine.transcribe(path, language=language, checkpoint=checkpoint)
+
+
 def transcribe_recording(source, engine: SpeechEngine, *, language="auto", checkpoint=lambda: None):
     """Decode once and recognize overlapping PCM windows with explicit coverage limits."""
     if not re.fullmatch(r"(?:[a-z]{2,3}|auto)", language):
@@ -265,12 +275,7 @@ def transcribe_recording(source, engine: SpeechEngine, *, language="auto", check
     def recognize(audio, count):
         nonlocal windows, text_bytes
         checkpoint()
-        with tempfile.TemporaryDirectory(prefix="codehunter-speech-") as temporary:
-            path = Path(temporary) / "window.wav"
-            with wave.open(str(path), "wb") as wav:
-                wav.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
-                wav.writeframes(audio)
-            hypotheses = engine.transcribe(path, language=language, checkpoint=checkpoint)
+        hypotheses = recognize_pcm(audio, engine, language=language, checkpoint=checkpoint)
         windows += 1
         for segment in project_hypotheses(hypotheses, anchor, count, checkpoint):
             text_bytes += len(segment["text"].encode("utf-8"))

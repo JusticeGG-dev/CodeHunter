@@ -105,7 +105,8 @@ def commit_batch(db, event, checkpoint, on_event, *, rendition_state=None):
     on_event({"event_id": identifier, **event, "persist_to_notification_seconds": time.monotonic() - started})
 
 
-def run_rendition_monitor(urls, path, *, batch_segments, idle_limit, batches, checkpoint, on_event, media_origins):
+def run_rendition_monitor(urls, path, *, batch_segments, idle_limit, batches, checkpoint, on_event, media_origins,
+                          recognition_factory):
     fingerprint = hashlib.sha256(json.dumps(urls, sort_keys=True).encode()).hexdigest()
     with monitor_store(path) as db:
         source = db.execute("SELECT fingerprint, closed FROM source WHERE id = 1").fetchone()
@@ -132,7 +133,8 @@ def run_rendition_monitor(urls, path, *, batch_segments, idle_limit, batches, ch
                                (fingerprint, str(positions["video"]["next_sequence"])))
                     stable = json.dumps(proposed)
                     db.execute("INSERT INTO rendition_state VALUES (1, ?)", (stable,))
-            return read_rendition_batch(readers, proposed["positions"], proposed["timing"], checkpoint), proposed
+            recognition = recognition_factory() if recognition_factory else None
+            return read_rendition_batch(readers, proposed["positions"], proposed["timing"], checkpoint, recognition), proposed
 
         count = 0
         while batches is None or count < batches:
@@ -154,10 +156,20 @@ def run_rendition_monitor(urls, path, *, batch_segments, idle_limit, batches, ch
 
 
 def run_monitor(url, path, *, batch_segments, idle_limit, batches=None, on_event=lambda event: None,
-                checkpoint=lambda: None, multitrack=False, media_origins=(), audio_url=None, subtitles_url=None):
+                checkpoint=lambda: None, multitrack=False, media_origins=(), audio_url=None, subtitles_url=None,
+                ocr_engine=None, ocr_name=None, speech_engine=None, speech_language="auto", speech_window_ms=5000):
     """Commit each verified batch and its next sequence before notifying the caller."""
     if batches is not None and (type(batches) is not int or batches < 1):
         raise ValueError("El límite de lotes debe ser un entero positivo.")
+    recognition_factory = None
+    if ocr_engine is not None or speech_engine is not None:
+        from .live_recognition import LiveRecognition
+        if audio_url is None or subtitles_url is None:
+            raise ValueError("El reconocimiento en directo requiere las tres listas multimedia.")
+        def recognition_factory():
+            return LiveRecognition(ocr=ocr_engine, ocr_name=ocr_name, speech=speech_engine, language=speech_language,
+                                   window_ms=speech_window_ms, checkpoint=checkpoint)
+
     if audio_url is not None or subtitles_url is not None:
         if multitrack or audio_url is None or subtitles_url is None:
             raise ValueError("Indica audio y WebVTT por separado, sin --multitrack.")
@@ -166,7 +178,7 @@ def run_monitor(url, path, *, batch_segments, idle_limit, batches=None, on_event
             raise ValueError("Cada rendición requiere su propia lista HTTPS.")
         return run_rendition_monitor(urls, path, batch_segments=batch_segments, idle_limit=idle_limit,
                                      batches=batches, checkpoint=checkpoint, on_event=on_event,
-                                     media_origins=media_origins)
+                                     media_origins=media_origins, recognition_factory=recognition_factory)
     fingerprint = hashlib.sha256(https_url(url).encode()).hexdigest()
     with monitor_store(path) as db:
         source = db.execute("SELECT fingerprint, cursor, closed FROM source WHERE id = 1").fetchone()
@@ -244,12 +256,34 @@ def main():
     parser.add_argument("--multitrack", action="store_true", help="Decodifica vídeo, audio y subtítulos de texto integrados.")
     parser.add_argument("--audio-url", help="Lista de audio fMP4 de la misma presentación.")
     parser.add_argument("--subtitles-url", help="Lista de subtítulos WebVTT de la misma presentación.")
+    parser.add_argument("--ocr-engine", choices=("vision", "paddle"))
+    parser.add_argument("--speech-engine", choices=("whisper.cpp", "vosk"))
+    parser.add_argument("--speech-binary", type=Path)
+    parser.add_argument("--speech-model", type=Path)
+    parser.add_argument("--speech-language", default="auto")
+    parser.add_argument("--speech-window-ms", type=int, default=5000)
     parser.add_argument("--media-origin", type=configured_media_origin, action="append", default=[])
     args = parser.parse_args()
     try:
+        ocr = voice = None
+        if (args.ocr_engine or args.speech_engine) and not (args.audio_url and args.subtitles_url):
+            raise ValueError("Indica las listas de audio y subtítulos para el reconocimiento en directo.")
+        if args.ocr_engine:
+            from .core import default_registry, settings
+            registry = default_registry()
+            config = settings({"engines": args.ocr_engine, "kind": "text"}, registry=registry)
+            ocr = registry.build(config["engines"], config, lambda line: (line,))
+        if args.speech_engine:
+            from .speech import VoskCPU, WhisperCPP
+            if args.speech_model is None or (args.speech_engine == "whisper.cpp" and args.speech_binary is None):
+                raise ValueError("Selecciona un modelo local y, para whisper.cpp, su ejecutable.")
+            voice = (WhisperCPP(args.speech_binary, args.speech_model) if args.speech_engine == "whisper.cpp"
+                     else VoskCPU(args.speech_model))
         run_monitor(args.url, args.state, batch_segments=args.batch_segments, idle_limit=args.idle_seconds,
                     batches=args.batches, multitrack=args.multitrack, media_origins=args.media_origin,
-                    audio_url=args.audio_url, subtitles_url=args.subtitles_url,
+                    audio_url=args.audio_url, subtitles_url=args.subtitles_url, ocr_engine=ocr,
+                    ocr_name=args.ocr_engine, speech_engine=voice, speech_language=args.speech_language,
+                    speech_window_ms=args.speech_window_ms,
                     on_event=lambda event: print(json.dumps(event), flush=True))
     except KeyboardInterrupt:
         return

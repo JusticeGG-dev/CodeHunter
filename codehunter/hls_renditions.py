@@ -124,7 +124,7 @@ def verified_init(reader, previous):
     return init
 
 
-def native_track(role, init, data, saved, checkpoint):
+def native_track(role, init, data, saved, checkpoint, recognition):
     buffer = io.BytesIO()
     buffer.write(init)
     buffer.write(data)
@@ -153,6 +153,8 @@ def native_track(role, init, data, saved, checkpoint):
                     track["first"] = mark
                 track["units"] += 1
                 track["last"] = previous = mark
+                if recognition is not None:
+                    recognition.observe(role, frame)
                 if role == "audio":
                     track["samples_per_channel"] = track.get("samples_per_channel", 0) + frame.samples
                     track["end_pts_seconds"] = str(presentation(mark) + Fraction(frame.samples, frame.sample_rate))
@@ -228,7 +230,7 @@ def verify_closed_renditions(readers):
         raise timeline_error("El vídeo terminó antes de confirmar el final de todas las rendiciones.")
 
 
-def read_rendition_batch(readers, positions, timing, checkpoint):
+def read_rendition_batch(readers, positions, timing, checkpoint, recognition=None):
     video = readers["video"]
     if ended(video):
         return verify_closed_renditions(readers)
@@ -255,7 +257,8 @@ def read_rendition_batch(readers, positions, timing, checkpoint):
                 if part is None:
                     break
                 data, duration, date = part
-                track = native_track(role, initialization, data, state, checkpoint) if role != "subtitles" else None
+                track = (native_track(role, initialization, data, state, checkpoint, recognition)
+                         if role != "subtitles" else None)
                 first = presentation(track["first"]) if track else None
                 start = clock_start(state, timing, first, date, role)
                 end = start + duration
@@ -307,6 +310,7 @@ def read_rendition_batch(readers, positions, timing, checkpoint):
         if len(group) > MAX_CUES or sum(len(cue["text"].encode()) for cue in group) > MAX_TEXT_BYTES:
             raise HLSError("hls_track_limit", "Los subtítulos simultáneos superan el presupuesto del lote.")
     subtitles_state["pending_cues"] = future
+    analyses = {"recognition": recognition.finish()} if recognition is not None else {}
     return {"segments": video.segments_read, "decoded_frames": video_track["units"],
             "first": video_track["first"], "last": video_track["last"],
             "start_sequence": video.start_sequence, "next_sequence": ahead(video),
@@ -314,4 +318,4 @@ def read_rendition_batch(readers, positions, timing, checkpoint):
                                   "last_segment_utc": video.program_dates[-1] or None},
             "rendition_cursors": {role: row["next_sequence"] for role, row in positions.items()},
             "multitrack": {"tracks": list(reported.values()), "subtitles": ready, "clock_candidates": []},
-            "closed": ended(video), "media_bytes": sum(reader.bytes_read for reader in readers.values())}
+            "closed": ended(video), "media_bytes": sum(reader.bytes_read for reader in readers.values()), **analyses}
