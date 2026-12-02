@@ -1,6 +1,7 @@
 """Exercise authorized segmented video, real TLS, and the same FFmpeg decoder."""
 import hashlib
 import os
+import re
 import tempfile
 import unittest
 from collections import Counter
@@ -38,6 +39,27 @@ class SegmentOrigin(FixtureOrigin):
             self.send_error(404)
         else:
             super().do_GET()
+
+
+class RangedSegmentOrigin(SegmentOrigin):
+    def do_GET(self):
+        if self.path != "/parts.mp4":
+            return super().do_GET()
+        payload = self.server.media[self.path]
+        header = self.headers.get("Range", "")
+        self.server.ranges.append(header)
+        if self.server.ignore_ranges:
+            return self.body(payload, "video/mp4")
+        match = re.fullmatch(r"bytes=(\d+)-(\d+)", header)
+        if match is None:
+            return self.send_error(416)
+        start, end = map(int, match.groups())
+        self.body(payload[start:end + 1], "video/mp4", byte_range=f"bytes {start}-{end}/{len(payload)}")
+
+    def send_header(self, keyword, value):
+        if keyword == "ETag" and self.path == "/parts.mp4" and self.server.replace_resource and len(self.server.ranges) > 1:
+            value = '"changed"'
+        super().send_header(keyword, value)
 
 
 @contextmanager
@@ -83,6 +105,34 @@ def scan_fixture(source, output, config, progress, *, checkpoint):
 
 
 class TestHLS(unittest.TestCase):
+    def test_exact_byte_ranges_and_implicit_offsets_preserve_video(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            source_media = create_vod(root, fragmented=True, seconds=2)
+            chunks = [data for path, data in source_media.items() if not path.endswith(".m3u8")]
+            reference = root / "reference.mp4"
+            reference.write_bytes(b"".join(chunks))
+            init, first, second = map(len, chunks)
+            playlist = (f'#EXTM3U\n#EXT-X-MAP:BYTERANGE="{init}@0",URI="parts.mp4"\n'
+                        f"#EXTINF:1.0,\n#EXT-X-BYTERANGE:{first}@{init}\nparts.mp4\n"
+                        f"#EXTINF:1.0,\n#EXT-X-BYTERANGE:{second}\nparts.mp4\n#EXT-X-ENDLIST\n").encode()
+            media = {"/video.m3u8": playlist, "/parts.mp4": reference.read_bytes()}
+            for ignore_ranges, replace_resource in ((False, False), (True, False), (False, True)):
+                with self.subTest(ignore_ranges=ignore_ranges, replace_resource=replace_resource), \
+                        hls_origin(root, media, handler=RangedSegmentOrigin) as (origin, url):
+                    origin.ignore_ranges, origin.replace_resource = ignore_ranges, replace_resource
+                    with HTTPSMedia(url, {}, lambda: None, streaming=False) as manifest:
+                        reader = HLSVideo(manifest, {}, lambda: None)
+                    if ignore_ranges or replace_resource:
+                        with self.assertRaises(HLSError) as error:
+                            hashes(reader)
+                        self.assertEqual(error.exception.code, "hls_segment")
+                    else:
+                        self.assertEqual(hashes(reader), hashes(reference))
+                        self.assertEqual(origin.ranges, [f"bytes=0-{init - 1}", f"bytes={init}-{init + first - 1}",
+                                                        f"bytes={init + first}-{init + first + second - 1}"])
+                        self.assertEqual(reader.bytes_read, init + first + second)
+
     def test_closed_manifest_and_explicit_rejections(self):
         prefix = b"#EXTM3U\n#EXT-X-TARGETDURATION:1\n"
         clip = b"#EXTINF:1.0,Title\n/sub/clip.ts\n"

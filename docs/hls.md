@@ -4,9 +4,11 @@ En Workspace, elige **Enlace HTTPS directo** y **Streaming · guardar solo evide
 
 Cada segmento se valida en memoria antes de entregarlo a FFmpeg. Hay un máximo de 1 MiB para la lista, 4 MiB para la inicialización, 32 MiB para un segmento y 8 GiB para la suma de partes válidas. Las conexiones interrumpidas y respuestas HTTP transitorias pueden reintentarse dos veces antes de fallar. Un trabajo cancelado o fallido descarta sus evidencias incompletas.
 
-La primera versión admite listas multimedia del mismo origen HTTPS, sin cifrado, rangos de bytes ni discontinuidades declaradas. Las listas maestras, los directos abiertos y los segmentos de otros orígenes muestran un diagnóstico explícito. Para una lista maestra, selecciona una URL autorizada de una de sus listas multimedia. Las marcas temporales ausentes, repetidas o que retroceden producen un error. El lector conserva los intervalos entre fotogramas de frecuencia variable.
+El lector admite listas multimedia del mismo origen HTTPS, incluidos rangos de bytes en segmentos e inicialización fMP4. Para esos rangos exige una respuesta HTTP 206 que coincida con los límites solicitados y comprueba los validadores que devuelve el origen si reutiliza el mismo archivo. Las listas maestras, las discontinuidades, el cifrado y los segmentos de otros orígenes muestran un diagnóstico explícito. Para una lista maestra, selecciona una URL autorizada de una de sus listas multimedia. Las marcas temporales ausentes, repetidas o que retroceden producen un error. El lector conserva los intervalos entre fotogramas de frecuencia variable.
 
 Las pruebas generan sus propias listas y segmentos, comparan PTS y píxeles con FFmpeg local y comprueban recuperación, cancelación y ausencia de vídeo guardado. La prueba HLS constituye un caso independiente del [incidente #10](https://github.com/JusticeGG-dev/CodeHunter/issues/10).
+
+La muestra de desarrollo Bip Bop de Apple se comprobó también por HTTPS. La variante AVC de 480×270 produjo 360 fotogramas en dos segmentos fMP4 con rangos, leyendo 555.371 bytes incluidos los 719 de inicialización. La variante MPEG-TS produjo 180 fotogramas en un segmento. Son muestras grabadas. La variante fMP4 de vídeo no incluye en esa lista sus rendiciones separadas de audio y subtítulos ni publica etiquetas UTC. [Ejemplos HLS de Apple](https://developer.apple.com/streaming/examples/)
 
 ## Control acotado de un directo autorizado
 

@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 MAX_SOURCE = 8 * 1024**3
 SOCKET_TIMEOUT = 10
-CONTENT_RANGE = re.compile(r"bytes (\d+)-(\d+)/(\d+)")
+CONTENT_RANGE = re.compile(r"bytes ([0-9]{1,20})-([0-9]{1,20})/([0-9]{1,20})")
 PUBLIC_HEADERS = {"user-agent", "referer", "origin", "accept", "accept-language"}
 
 
@@ -117,7 +117,8 @@ def resolve_page(url, checkpoint):
 class HTTPSMedia:
     """Bounded file-like HTTPS input for FFmpeg, with optional byte seeking."""
 
-    def __init__(self, url, headers, checkpoint, *, streaming, max_bytes=MAX_SOURCE, allowed_origin=None):
+    def __init__(self, url, headers, checkpoint, *, streaming, max_bytes=MAX_SOURCE, allowed_origin=None,
+                 byte_range=None, representation=None):
         self.url = https_url(url)
         self.headers = dict(headers, **{"Accept-Encoding": "identity"})
         self.checkpoint = checkpoint
@@ -125,12 +126,17 @@ class HTTPSMedia:
         self.max_bytes = max_bytes
         self.response = None
         self.content_type = None
-        self.total = self.end = None
-        self.position = self.cursor = 0
+        self.byte_range = byte_range
+        expected_total, validators = representation if representation is not None else (None, {})
+        self.total = expected_total
+        self.end = None
+        self.position = self.cursor = byte_range[0] if byte_range is not None else 0
         self.ranges = False
-        self.validators = {}
+        self.validators = dict(validators)
         self.failure = None
-        self._open(0, streaming)
+        if byte_range is not None and not 0 < byte_range[1] <= max_bytes:
+            raise SourceError(self.size_error())
+        self._open(self.position, streaming or byte_range is not None)
 
     def __enter__(self):
         return self
@@ -148,7 +154,8 @@ class HTTPSMedia:
         self.close()
         headers = self.headers.copy()
         if request_range:
-            headers["Range"] = f"bytes={offset}-"
+            last = "" if self.byte_range is None else str(offset + self.byte_range[1] - 1)
+            headers["Range"] = f"bytes={offset}-{last}"
             if validator := self.validators.get("ETag", self.validators.get("Last-Modified")):
                 if not validator.startswith("W/"):
                     headers["If-Range"] = validator
@@ -182,9 +189,11 @@ class HTTPSMedia:
             start, end, total = map(int, match.groups())
             if start != offset or not start <= end < total or length not in (None, end - start + 1):
                 raise SourceError("La fuente devolvió un rango HTTPS incoherente.")
+            if self.byte_range is not None and end - start + 1 != self.byte_range[1]:
+                raise SourceError("La fuente devolvió un tamaño de rango HLS distinto del solicitado.")
             self.end = end + 1
             self.ranges = True
-        elif response.status == 200 and not self.ranges:
+        elif response.status == 200 and not self.ranges and self.byte_range is None:
             if request_range and length is None and not response.chunked:
                 raise SourceError("El servidor no indica dónde termina el vídeo. Usa descarga completa.")
             self.end = total = None if response.chunked else length
@@ -198,7 +207,7 @@ class HTTPSMedia:
                 raise SourceError("La fuente cambió durante la lectura.")
             if value is not None:
                 self.validators[name] = value
-        if total is not None and not 0 <= total <= self.max_bytes:
+        if self.byte_range is None and total is not None and not 0 <= total <= self.max_bytes:
             raise SourceError(self.size_error())
         if response.headers.get("Content-Type"):
             self.content_type = response.headers.get_content_type()
@@ -206,7 +215,11 @@ class HTTPSMedia:
         self.cursor = offset
 
     def seekable(self):
-        return self.ranges
+        return self.ranges and self.byte_range is None
+
+    @property
+    def payload_length(self):
+        return self.total if self.byte_range is None else self.byte_range[1]
 
     def size_error(self):
         if self.max_bytes == MAX_SOURCE:
@@ -218,7 +231,7 @@ class HTTPSMedia:
 
     def seek(self, offset, whence=os.SEEK_SET):
         self.checkpoint()
-        if not self.ranges:
+        if not self.seekable():
             raise OSError("La fuente HTTPS no admite saltos por bytes.")
         base = {os.SEEK_SET: 0, os.SEEK_CUR: self.position, os.SEEK_END: self.total}[whence]
         position = base + offset
@@ -238,7 +251,8 @@ class HTTPSMedia:
 
     def _read(self, size):
         self.checkpoint()
-        if self.total is not None and self.position >= self.total:
+        if (self.total is not None and self.position >= self.total or
+                self.byte_range is not None and self.cursor == self.end):
             return b""
         if self.position != self.cursor or self.cursor == self.end:
             self._open(self.position, request_range=True)
@@ -254,7 +268,8 @@ class HTTPSMedia:
             raise TransportError("La fuente HTTPS entregó el vídeo incompleto.")
         self.position += len(chunk)
         self.cursor += len(chunk)
-        if self.position > self.max_bytes:
+        origin = self.byte_range[0] if self.byte_range is not None else 0
+        if self.position - origin > self.max_bytes:
             raise SourceError(self.size_error())
         return chunk
 
