@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const labels = {pending: "Pendiente", confirmed: "Confirmada", rejected: "Descartada"};
 let token;
+let recommendedOCR = null;
 let selected = "";
 let groups = [];
 let rows = new Map();
@@ -173,9 +174,11 @@ function fields() {
   $("search-summary").textContent = [profile.description,
     examples ? examples + (examples === 1 ? " ejemplo de texto" : " ejemplos de texto") : ""
   ].filter(Boolean).join(" · ") || "Añade una descripción o ejemplos para la búsqueda inteligente.";
-  const engine = $("engines").value;
+  const choice = $("engines").value;
+  const engine = choice === "auto" ? recommendedOCR : choice;
   const engineName = $("engines").selectedOptions[0].textContent;
-  $("engine-description").textContent = engineDescriptions[engine];
+  $("engine-description").textContent = engineDescriptions[engine] ||
+    "Instala un motor OCR para analizar vídeo. En Linux y Windows, instala el extra PaddleOCR.";
   $("home-engine").textContent = engineName;
   $("import-engine").textContent = engineName;
   $("detail-field").hidden = engine === "paddle";
@@ -854,6 +857,10 @@ $("start").disabled = true;
   try {
     const session = await api("/session");
     token = session.token;
+    recommendedOCR = session.recommended_ocr || null;
+    const names = {vision: "Apple Vision", paddle: "PaddleOCR"};
+    if (recommendedOCR) $("automatic-ocr").textContent = "Automático · " + names[recommendedOCR];
+    fields();
     speechEngine = session.speech_engine;
     $("speech-field").hidden = $("speech-engine-description").hidden = !speechEngine;
     if (speechEngine) $("speech-engine-description").textContent = "Motor de voz local · " + speechEngine;

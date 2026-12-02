@@ -25,6 +25,7 @@ from .acquisition import MAX_SOURCE, Cancelled, HTTPSMedia, download, https_url,
 from .core import default_registry, scan, settings
 from .decoding import FORMATS, DecodeError
 from .evidence_lock import lock_workspace
+from .engines import recommended_ocr
 from .hls import HLSError, HLSVideo, is_hls
 from .hls_monitor import event_window, monitor_summary
 from .results import group_detections, read_json, write_json
@@ -431,7 +432,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_payload(file.read_bytes(), mimetypes.guess_type(file)[0] + "; charset=utf-8")
             return
         if route == "/session":
-            session = {"token": self.server.token, "parallel_jobs": self.jobs.parallel_jobs}
+            session = {"token": self.server.token, "parallel_jobs": self.jobs.parallel_jobs,
+                       "recommended_ocr": recommended_ocr()}
             if self.jobs.speech_engine is not None:
                 session["speech_engine"] = self.jobs.speech_engine.name
             self.json(session)

@@ -1,8 +1,10 @@
 """Frame engine contract, composition, and built-in OCR adapters."""
 import re
+import sys
 import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from importlib.util import find_spec
 from threading import Lock
 from typing import Protocol
 
@@ -235,6 +237,15 @@ class PaddleOCR:
                 line = " ".join(text.split())
                 if line:
                     yield line, float(score)
+
+
+def recommended_ocr():
+    """Choose an installed engine without loading models or changing runtime settings."""
+    if sys.platform == "darwin" and all(find_spec(name) is not None for name in ("Vision", "Quartz", "objc")):
+        return "vision"
+    if all(find_spec(name) is not None for name in ("paddle", "paddleocr")):
+        return "paddle"
+    return None
 
 
 def default_registry():

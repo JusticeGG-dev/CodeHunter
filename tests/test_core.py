@@ -34,6 +34,29 @@ def evidence_hashes(output):
 
 
 class TestCore(unittest.TestCase):
+    def test_automatic_ocr_selection_resolves_installed_engine_before_analysis(self):
+        from codehunter.engines import recommended_ocr
+
+        scenarios = (
+            ("darwin", {"Vision", "Quartz", "objc", "paddle", "paddleocr"}, "vision"),
+            ("darwin", {"Vision", "paddle", "paddleocr"}, "paddle"),
+            ("linux", {"Vision", "Quartz", "objc", "paddle", "paddleocr"}, "paddle"),
+            ("win32", {"paddle", "paddleocr"}, "paddle"),
+            ("linux", {"paddleocr"}, None),
+        )
+        for platform, available, expected in scenarios:
+            with (self.subTest(platform=platform, available=available),
+                  patch("codehunter.engines.sys.platform", platform),
+                  patch("codehunter.engines.find_spec", side_effect=lambda name: True if name in available else None)):
+                self.assertEqual(recommended_ocr(), expected)
+                if expected is None:
+                    with self.assertRaisesRegex(ValueError, "No hay un motor"):
+                        settings({"engines": "auto"})
+                else:
+                    self.assertEqual(settings({"engines": "auto"})["engines"], [expected])
+        self.assertEqual(settings({})["engines"], ["vision"])
+
+
     def test_parallel_composition_and_pixel_reuse_preserve_samples(self):
         class Engine:
             def __init__(self, secondary):
