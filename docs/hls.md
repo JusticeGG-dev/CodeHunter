@@ -18,6 +18,10 @@ python -m codehunter.hls_live 'https://fuente-autorizada.example/media.m3u8' --a
 
 Este control abre una lista multimedia del mismo origen, empieza por su primer segmento disponible y consulta nuevas versiones según el ritmo de la lista. Deduplica por secuencia, reintenta consultas transitorias y termina si la ventana se desplaza más allá de un segmento esperado. El JSON informa fotogramas, PTS, tiempo al primer fotograma y reintentos. El control limita el número de segmentos, bytes y espera sin datos. El lector conserva los límites de formatos y cifrado descritos arriba.
 
+En la CLI, `--media-origin https://medios.example` autoriza un origen de medios exacto para listas que usan un CDN separado. El origen se configura sin ruta ni consulta y puede repetirse. Cada petición restringe redirecciones al mismo origen del recurso seleccionado. En una lista LL-HLS se leen los segmentos completos `EXTINF`. Las partes incompletas, las pistas de descarga anticipada y las sugerencias de recarga sirven como metadatos de la lista. El modo conserva el sondeo acotado y rechaza saltos delta, discontinuidades y cifrado. [Ejemplo público de directo de Mux](https://www.mux.com/docs/guides/player-core-functionality)
+
+El lector de producción procesó 96 fotogramas y dos etiquetas UTC en dos segmentos completos del directo público de Mux. En un control acotado adicional de tres segmentos se midió un residuo de 0 µs en los dos intervalos entre la hora declarada y el PTS candidato. Esa medición comprueba la coherencia de la variante de vídeo en el intervalo observado. La hora de captura absoluta, las rendiciones de audio independientes y los subtítulos separados requieren controles propios.
+
 Las pruebas usan una fuente HTTPS propia con una lista deslizante. El control de adquisición se ejecuta por CLI.
 
 ## Monitor de adquisición recuperable

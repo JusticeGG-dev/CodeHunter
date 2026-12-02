@@ -6,16 +6,18 @@ import time
 
 from .acquisition import HTTPSMedia, SourceError, TransportError
 from .decoding import DecodeError, decoded_video
-from .hls import HLSError, HLSVideo, PLAYLIST_LIMIT, read_playlist
+from .hls import HLSError, HLSVideo, PLAYLIST_LIMIT, configured_media_origin, read_playlist
 from .live_tracks import MAX_MULTITRACK_SEGMENTS, read_live_tracks
 
 
 class LiveHLSVideo(HLSVideo):
-    def __init__(self, manifest, headers, checkpoint, *, max_segments, idle_limit, cursor=None, resumable=False):
+    def __init__(self, manifest, headers, checkpoint, *, max_segments, idle_limit, cursor=None, resumable=False,
+                 media_origins=()):
         if not 1 <= max_segments <= 600 or not 1 <= idle_limit <= 120:
             raise ValueError("El control admite de 1 a 600 segmentos y entre 1 y 120 segundos sin datos.")
         self.url = manifest.response.geturl()
-        super().__init__(manifest, headers, checkpoint, allow_live=True)
+        self.media_origins = frozenset(media_origins)
+        super().__init__(manifest, headers, checkpoint, allow_live=True, media_origins=self.media_origins)
         self.resumable = resumable
         self.initialization_digest = None
         self.initialization_seconds = self.segment_seconds = 0.0
@@ -56,7 +58,7 @@ class LiveHLSVideo(HLSVideo):
     def refresh(self):
         with HTTPSMedia(self.url, self.headers, self.checkpoint, streaming=False,
                         allowed_origin=self.origin, max_bytes=PLAYLIST_LIMIT) as manifest:
-            snapshot = read_playlist(manifest, allow_live=True)
+            snapshot = read_playlist(manifest, allow_live=True, media_origins=self.media_origins)
         self.playlist_loads += 1
         previous = self.playlist
         if snapshot.sequence < previous.sequence or snapshot.end_sequence < previous.end_sequence:
@@ -108,14 +110,14 @@ class LiveHLSVideo(HLSVideo):
 
 
 def probe(url, *, max_segments, idle_limit, checkpoint=lambda: None, cursor=None, resumable=False,
-          opened=lambda sequence: None, multitrack=False):
+          opened=lambda sequence: None, multitrack=False, media_origins=()):
     if multitrack and not 1 <= max_segments <= MAX_MULTITRACK_SEGMENTS:
         raise ValueError(f"El modo multipista admite lotes de hasta {MAX_MULTITRACK_SEGMENTS} segmentos.")
     started = time.monotonic()
     headers = {"User-Agent": "CodeHunter HLS probe"}
     with HTTPSMedia(url, headers, checkpoint, streaming=False, max_bytes=PLAYLIST_LIMIT) as manifest:
         source = LiveHLSVideo(manifest, headers, checkpoint, max_segments=max_segments, idle_limit=idle_limit,
-                              cursor=cursor, resumable=resumable or multitrack)
+                              cursor=cursor, resumable=resumable or multitrack, media_origins=media_origins)
     source.playlist_seconds = time.monotonic() - started
     opened(source.start_sequence)
     if source.complete():
@@ -169,10 +171,12 @@ def main():
     parser.add_argument("--segments", type=int)
     parser.add_argument("--idle-seconds", type=int, default=30)
     parser.add_argument("--multitrack", action="store_true", help="Decodifica pistas de segmentos fMP4 independientes.")
+    parser.add_argument("--media-origin", type=configured_media_origin, action="append", default=[])
     args = parser.parse_args()
     try:
         max_segments = args.segments if args.segments is not None else (3 if args.multitrack else 20)
-        print(json.dumps(probe(args.url, max_segments=max_segments, idle_limit=args.idle_seconds, multitrack=args.multitrack)))
+        print(json.dumps(probe(args.url, max_segments=max_segments, idle_limit=args.idle_seconds,
+                               multitrack=args.multitrack, media_origins=args.media_origin)))
     except HLSError as error:
         parser.error(f"{error.code}: {error}")
     except (SourceError, ValueError, OSError) as error:

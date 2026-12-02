@@ -18,6 +18,7 @@ READ_SIZE = 64 * 1024
 TS_PACKET_SIZE = 188
 HLS_TYPES = {"application/vnd.apple.mpegurl", "application/x-mpegurl", "audio/mpegurl", "audio/x-mpegurl"}
 PLAYLIST_TAGS = {"#EXT-X-VERSION", "#EXT-X-PLAYLIST-TYPE", "#EXT-X-BITRATE"}
+LIVE_PARTIAL_TAGS = {"#EXT-X-SERVER-CONTROL", "#EXT-X-PART-INF", "#EXT-X-PART", "#EXT-X-PRELOAD-HINT", "#EXT-X-RENDITION-REPORT"}
 
 
 class HLSError(SourceError):
@@ -53,6 +54,13 @@ def is_hls(media):
             any(urlsplit(url).path.lower().endswith(".m3u8") for url in (media.url, media.response.geturl())))
 
 
+def configured_media_origin(value):
+    parts = urlsplit(https_url(value))
+    if parts.path not in {"", "/"} or parts.query:
+        raise ValueError("El origen de medios debe ser un origen HTTPS sin ruta ni consulta.")
+    return https_origin(value)
+
+
 def read_bounded(media, maximum):
     if media.payload_length is not None and media.payload_length > maximum:
         raise SourceError(f"La respuesta HTTPS supera el límite de {maximum // 1024**2} MiB.")
@@ -75,7 +83,7 @@ def program_date_time(value):
         return ""
 
 
-def parse_playlist(data, url, *, allow_live=False):
+def parse_playlist(data, url, *, allow_live=False, media_origins=()):
     """Accept unencrypted media playlists with a continuous timeline."""
     def invalid():
         return HLSError("hls_playlist", "La lista de reproducción HLS es inválida o supera sus límites.")
@@ -98,6 +106,7 @@ def parse_playlist(data, url, *, allow_live=False):
     initialization = None
     initialization_range = None
     origin = https_origin(url)
+    permitted = {origin, *media_origins}
     sequence = target = None
 
     def reference(value):
@@ -105,11 +114,11 @@ def parse_playlist(data, url, *, allow_live=False):
             if not value or value != value.strip():
                 raise ValueError
             child = https_url(urljoin(url, value))
-            if https_origin(child) != origin:
+            if https_origin(child) not in permitted:
                 raise ValueError
             return child
         except ValueError:
-            raise HLSError("hls_origin", "Los segmentos deben pertenecer al mismo origen HTTPS de la lista.") from None
+            raise HLSError("hls_origin", "Los segmentos deben usar el origen HTTPS de la lista o un origen de medios autorizado.") from None
 
     def parse_range(value, implicit, maximum):
         match = re.fullmatch(r"([0-9]{1,8})(?:@([0-9]{1,19}))?", value)
@@ -159,6 +168,8 @@ def parse_playlist(data, url, *, allow_live=False):
             if not value or pending_range is not None:
                 raise invalid()
             pending_range = value
+        elif allow_live and tag in LIVE_PARTIAL_TAGS:
+            continue  # This reader requests only the complete EXTINF segments.
         elif tag in PLAYLIST_TAGS or (line.startswith("#") and not line.startswith("#EXT")):
             continue
         elif line.startswith("#"):
@@ -184,10 +195,11 @@ def parse_playlist(data, url, *, allow_live=False):
                     tuple(program_dates), tuple(ranges), initialization_range)
 
 
-def read_playlist(manifest, *, allow_live=False):
+def read_playlist(manifest, *, allow_live=False, media_origins=()):
     try:
         effective_url = manifest.response.geturl()
-        return parse_playlist(read_bounded(manifest, PLAYLIST_LIMIT), effective_url, allow_live=allow_live)
+        return parse_playlist(read_bounded(manifest, PLAYLIST_LIMIT), effective_url, allow_live=allow_live,
+                              media_origins=media_origins)
     except HLSError:
         raise
     except SourceError as error:
@@ -234,8 +246,8 @@ def fragment_times(fragment):
 class HLSVideo:
     """Expose a sequential stream, with one part in memory."""
 
-    def __init__(self, manifest, headers, checkpoint, *, allow_live=False):
-        self.playlist = read_playlist(manifest, allow_live=allow_live)
+    def __init__(self, manifest, headers, checkpoint, *, allow_live=False, media_origins=()):
+        self.playlist = read_playlist(manifest, allow_live=allow_live, media_origins=media_origins)
         self.segments = self.playlist.segments
         self.duration = self.playlist.duration
         self.origin = self.playlist.origin
@@ -330,7 +342,7 @@ class HLSVideo:
         for attempt in range(3):
             try:
                 with HTTPSMedia(url, self.headers, self.checkpoint, streaming=False,
-                                max_bytes=maximum, allowed_origin=self.origin, byte_range=byte_range,
+                                max_bytes=maximum, allowed_origin=https_origin(url), byte_range=byte_range,
                                 representation=self.representations.get(url) if byte_range is not None else None) as media:
                     data = read_bounded(media, maximum)
                     if byte_range is not None:
