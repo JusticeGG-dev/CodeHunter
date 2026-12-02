@@ -2,6 +2,7 @@
 import re
 import time
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from fractions import Fraction
 from urllib.parse import urljoin, urlsplit
 
@@ -16,7 +17,7 @@ MAX_TRACKS = 64
 READ_SIZE = 64 * 1024
 TS_PACKET_SIZE = 188
 HLS_TYPES = {"application/vnd.apple.mpegurl", "application/x-mpegurl", "audio/mpegurl", "audio/x-mpegurl"}
-PLAYLIST_TAGS = {"#EXT-X-VERSION", "#EXT-X-PLAYLIST-TYPE", "#EXT-X-PROGRAM-DATE-TIME"}
+PLAYLIST_TAGS = {"#EXT-X-VERSION", "#EXT-X-PLAYLIST-TYPE"}
 
 
 class HLSError(SourceError):
@@ -35,6 +36,7 @@ class Playlist:
     target: int | None
     closed: bool
     independent: bool
+    program_date_times: tuple[str | None, ...]
 
     @property
     def end_sequence(self):
@@ -57,6 +59,17 @@ def read_bounded(media, maximum):
     return data
 
 
+def program_date_time(value):
+    """Normalize an explicit, zoned HLS wall-clock tag, or mark it invalid."""
+    pattern = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+    if not re.fullmatch(pattern, value):
+        return ""
+    try:
+        return datetime.fromisoformat(value).astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+    except (ValueError, OverflowError):
+        return ""
+
+
 def parse_playlist(data, url, *, allow_live=False):
     """Accept unencrypted media playlists with a continuous timeline."""
     def invalid():
@@ -69,8 +82,10 @@ def parse_playlist(data, url, *, allow_live=False):
     if not lines or lines[0] != "#EXTM3U":
         raise invalid()
     segments = []
+    program_dates = []
     duration = Fraction(0)
     pending = None
+    program_date = None
     closed = False
     independent = False
     initialization = None
@@ -103,6 +118,8 @@ def parse_playlist(data, url, *, allow_live=False):
             closed = True
         elif line == "#EXT-X-INDEPENDENT-SEGMENTS":
             independent = True
+        elif tag == "#EXT-X-PROGRAM-DATE-TIME":
+            program_date = program_date_time(value) if program_date is None else ""
         elif tag == "#EXT-X-MEDIA-SEQUENCE":
             if sequence is not None or segments or not re.fullmatch(r"[0-9]{1,20}", value):
                 raise invalid()
@@ -124,13 +141,16 @@ def parse_playlist(data, url, *, allow_live=False):
             if pending is None or len(segments) >= MAX_SEGMENTS:
                 raise invalid()
             segments.append(reference(line))
+            program_dates.append(program_date)
             duration += pending
             pending = None
+            program_date = None
     if not closed and not allow_live:
         raise HLSError("hls_live", "La lista HLS sigue abierta. Esta opción admite vídeos HLS grabados y finalizados.")
     if pending is not None or not segments or (not closed and target is None):
         raise invalid()
-    return Playlist(tuple(segments), duration, origin, initialization, sequence or 0, target, closed, independent)
+    return Playlist(tuple(segments), duration, origin, initialization, sequence or 0, target, closed, independent,
+                    tuple(program_dates))
 
 
 def read_playlist(manifest, *, allow_live=False):

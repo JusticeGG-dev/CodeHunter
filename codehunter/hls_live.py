@@ -19,6 +19,8 @@ class LiveHLSVideo(HLSVideo):
         self.initialization_digest = None
         self.initialization_seconds = self.segment_seconds = 0.0
         self.playlist_seconds = self.wait_seconds = 0.0
+        self.program_dates = []
+        self.program_date_changed = False
         self.start_sequence = self.playlist.sequence if cursor is None else cursor
         self.verify_playlist(self.playlist)
         self.duration = None
@@ -65,8 +67,12 @@ class LiveHLSVideo(HLSVideo):
         start = max(snapshot.sequence, previous.sequence)
         end = min(snapshot.end_sequence, previous.end_sequence)
         for sequence in range(start, end):
-            if snapshot.segments[sequence - snapshot.sequence] != previous.segments[sequence - previous.sequence]:
+            old_index, new_index = sequence - previous.sequence, sequence - snapshot.sequence
+            if snapshot.segments[new_index] != previous.segments[old_index]:
                 raise HLSError("hls_live_update", "El directo cambió una referencia ya anunciada.")
+            old_date, new_date = previous.program_date_times[old_index], snapshot.program_date_times[new_index]
+            if old_date is not None and new_date is not None and old_date != new_date:
+                self.program_date_changed = True
         self.playlist = snapshot
 
     def next_url(self):
@@ -77,6 +83,7 @@ class LiveHLSVideo(HLSVideo):
             if offset < 0:
                 raise HLSError("hls_live_gap", "La lista avanzó antes de recibir un segmento. El control terminó con un hueco.")
             if offset < len(self.playlist.segments):
+                self.program_dates.append(self.playlist.program_date_times[offset])
                 return self.playlist.segments[offset]
             interval = max(0.25, min(5.0, self.playlist.target / 2))
             waiting = time.monotonic()
@@ -122,6 +129,12 @@ def probe(url, *, max_segments, idle_limit, checkpoint=lambda: None, cursor=None
         raise DecodeError("FFmpeg no pudo decodificar ningún fotograma del directo.")
     elapsed = time.monotonic() - started
     acquisition = source.initialization_seconds + source.segment_seconds + source.playlist_seconds
+    tagged = [date for date in source.program_dates if date]
+    programme_time = {"first_segment_utc": source.program_dates[0] or None,
+                      "last_segment_utc": source.program_dates[-1] or None,
+                      "tagged_segments": len(tagged), "invalid_tags": source.program_dates.count(""),
+                      "strictly_increasing": all(left < right for left, right in zip(tagged, tagged[1:])) if len(tagged) > 1 else None,
+                      "changed_in_playlist": source.program_date_changed}
     return {"decoded_frames": count, "first": first, "last": last, "first_frame_seconds": first_frame_seconds,
             "start_sequence": source.start_sequence, "segments": source.segments_read,
             "closed": source.playlist.closed and source.start_sequence + source.segments_read == source.playlist.end_sequence,
@@ -129,6 +142,7 @@ def probe(url, *, max_segments, idle_limit, checkpoint=lambda: None, cursor=None
             "segment_acquisition_seconds": source.segment_seconds, "playlist_seconds": source.playlist_seconds,
             "poll_wait_seconds": source.wait_seconds, "batch_wall_seconds": elapsed,
             "decode_and_overhead_seconds": max(0, elapsed - acquisition - source.wait_seconds),
+            "program_date_time": programme_time,
             "playlist_loads": source.playlist_loads,
             "playlist_retries": source.playlist_retries, "segment_retries": source.retries, "media_bytes": source.bytes_read}
 

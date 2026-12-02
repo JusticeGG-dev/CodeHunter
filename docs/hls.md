@@ -31,6 +31,8 @@ El monitor reintenta errores transitorios de conexión y tiempos de espera. Si l
 
 En el control de dos procesos separados y cuatro segmentos locales, el primer lote quedó listo en 0,026 s y el segundo en 0,566 s tras un HTTP 503 y un reintento. Guardar y entregar cada evento local tardó 0,4 y 1,3 ms. El segundo proceso empezó en la secuencia 102. Los cuatro segmentos se solicitaron una vez y los dos lotes decodificaron 60 fotogramas cada uno. Los tiempos dependen de la fuente y el hardware. [Datos del control](mediciones/wave-6-hls-monitor.json)
 
+Los eventos conservan `EXT-X-PROGRAM-DATE-TIME` explícito del primer y último segmento de un lote cuando la lista lo proporciona con zona horaria. El monitor normaliza la fecha a UTC e indica fechas inválidas, retrocesos y cambios de una etiqueta ya anunciada. El PTS del decodificador sigue almacenado por separado. Estas etiquetas identifican segmentos. Correlacionar un mensaje de chat con un fotograma requiere validar cómo el origen establece la relación entre ambos relojes. [Especificación HLS](https://www.rfc-editor.org/rfc/rfc8216#section-4.3.2.6)
+
 ## Directos en Workspace
 
 ```sh
