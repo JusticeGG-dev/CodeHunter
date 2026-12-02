@@ -24,6 +24,7 @@ let focused;
 let pendingSeek;
 let jobsTimer;
 let jobRequest = 0;
+let liveRevision = "";
 const cancellingJobs = new Set();
 const terminal = ["done", "failed", "cancelled"];
 const jobStates = {queued: "En cola", analyzing: "Analizando", streaming: "En streaming",
@@ -77,8 +78,15 @@ async function listLive() {
   const states = {waiting: "En espera del primer lote", observed: "Con lotes registrados",
     closed: "Finalizado", unavailable: "Registro no disponible"};
   $("live-state").textContent = sources.length ? "" : "Aún no hay monitores HLS configurados.";
-  $("live-list").replaceChildren(...sources.map((source) => {
+  const revision = JSON.stringify(sources.map(({id, state, next_sequence, last_event}) =>
+    [id, state, next_sequence, last_event?.event_id, last_event?.time]));
+  if (revision === liveRevision) return;
+  liveRevision = revision;
+  const list = $("live-list");
+  const expanded = new Set(Array.from(list.querySelectorAll("details[open]"), (details) => details.parentElement.dataset.source));
+  list.replaceChildren(...sources.map((source) => {
     const row = document.createElement("li");
+    row.dataset.source = source.id;
     const label = document.createElement("strong");
     label.textContent = source.id;
     const status = document.createElement("span");
@@ -89,6 +97,27 @@ async function listLive() {
     if (source.next_sequence != null) details.push("Próximo segmento " + source.next_sequence);
     status.textContent = details.join(" · ");
     row.append(label, status);
+    if (event?.multitrack) {
+      const observations = document.createElement("details");
+      observations.className = "live-observations";
+      observations.open = expanded.has(source.id);
+      const summary = document.createElement("summary");
+      summary.textContent = "Pistas del último lote";
+      const tracks = document.createElement("p");
+      const kinds = {video: "Vídeo", audio: "Audio", subtitle: "Subtítulos"};
+      tracks.textContent = event.multitrack.tracks.map((track) => {
+        const units = track.type === "audio" ? track.samples_per_channel || 0 : track.units;
+        const labels = {video: "fotogramas", audio: "muestras por canal", subtitle: "entradas"};
+        return kinds[track.type] + " · " + (track.decoded ? units.toLocaleString("es") + " " + labels[track.type] : "Pista sin decodificar");
+      }).join(" / ");
+      observations.append(summary, tracks);
+      for (const cue of event.multitrack.subtitles) {
+        const entry = document.createElement("p");
+        entry.textContent = cue.text;
+        observations.append(entry);
+      }
+      row.append(observations);
+    }
     return row;
   }));
 }

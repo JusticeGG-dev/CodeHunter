@@ -1,0 +1,13 @@
+{
+  "sample_ms": [
+    91.17779182270169,
+    96.47254180163145,
+    103.527459083125,
+    94.35662487521768,
+    103.12841599807143,
+    84.17254104278982
+  ],
+  "median_ms": 95.41458333842456,
+  "max_ms": 103.527459083125,
+  "scope": "Workspace loopback HTTP from SQLite commit, excludes video acquisition"
+}

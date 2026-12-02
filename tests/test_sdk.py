@@ -2,7 +2,9 @@ import json
 import os
 import tempfile
 import threading
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -40,6 +42,30 @@ def workspace(root, *, monitors=None):
 
 
 class TestWorkspaceSDK(unittest.TestCase):
+    def test_wait_returns_after_commit_and_replays_bounded_pages(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            state = root / "camera.sqlite3"
+            media = create_vod(root, fragmented=True, seconds=2)
+            playlist = snapshot(100, (0, 1), closed=True, independent=True)
+            with workspace(root, monitors={"camera": state}) as origin, ThreadPoolExecutor() as pool:
+                client = Client(origin)
+                waiting = pool.submit(client.list_live_events, "camera", limit=1, wait_ms=4_000)
+                with self.assertRaises(TimeoutError):
+                    waiting.result(timeout=0.15)
+                published = []
+                with rolling_origin(root, media, [playlist]) as (_, url):
+                    run_monitor(url, state, batch_segments=1, idle_limit=3, batches=1,
+                                on_event=lambda event: published.append(time.monotonic()))
+                    first = waiting.result(timeout=2)
+                    self.assertLess(time.monotonic() - published[0], 1)
+                    self.assertEqual((first["next_after"], first["closed"]), (1, False))
+                    run_monitor(url, state, batch_segments=1, idle_limit=3, batches=1)
+                second = client.list_live_events("camera", after=first["next_after"], limit=1, wait_ms=4_000)
+                self.assertEqual((second["next_after"], second["closed"]), (2, True))
+                final = client.list_live_events("camera", after=2, wait_ms=4_000)
+                self.assertEqual(final, {"events": [], "next_after": 2, "closed": True})
+
     def test_explicit_monitor_reports_and_replays_local_acquisition(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)

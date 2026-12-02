@@ -76,12 +76,14 @@ class Client:
     def list_live_sources(self):
         return self._request("GET", "/live")
 
-    def list_live_events(self, source_id, *, after=0):
+    def list_live_events(self, source_id, *, after=0, limit=32, wait_ms=0):
         if not isinstance(source_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", source_id):
             raise ValueError("Selecciona un identificador de directo configurado en Workspace.")
         if type(after) is not int or not 0 <= after < 10**14:
             raise ValueError("El cursor de eventos debe ser un entero no negativo.")
-        return self._request("GET", f"/live/{source_id}/events?after={after}")
+        if type(limit) is not int or not 1 <= limit <= 64 or type(wait_ms) is not int or not 0 <= wait_ms <= 10_000:
+            raise ValueError("Elige de 1 a 64 eventos y un máximo de 10.000 ms de espera.")
+        return self._request("GET", f"/live/{source_id}/events?after={after}&limit={limit}&wait_ms={wait_ms}")
 
     def get_evidence(self, job_id, image):
         if not isinstance(image, str) or not re.fullmatch(r"[0-9]+\.png", image):

@@ -45,12 +45,19 @@ def monitor_store(path):
 
 def list_events(path, *, after=0):
     """Return the retained acquisition batches with IDs after the supplied cursor."""
+    events, _ = event_window(path, after=after)
+    return events
+
+
+def event_window(path, *, after, limit=-1):
     if type(after) is not int or not 0 <= after < 2**63:
         raise ValueError("El cursor de eventos debe ser un entero no negativo.")
     database = Path(path).resolve(strict=True).as_uri()
     with closing(sqlite3.connect(database + "?mode=ro", uri=True, timeout=1)) as db:
-        events = db.execute("SELECT id, payload FROM events WHERE id > ? ORDER BY id", (after,))
-        return [{"event_id": identifier, **json.loads(payload)} for identifier, payload in events]
+        db.execute("BEGIN")
+        rows = db.execute("SELECT id, payload FROM events WHERE id > ? ORDER BY id LIMIT ?", (after, limit)).fetchall()
+        source = db.execute("SELECT closed FROM source WHERE id = 1").fetchone()
+    return [{"event_id": identifier, **json.loads(payload)} for identifier, payload in rows], bool(source and source[0])
 
 
 def monitor_summary(path):
