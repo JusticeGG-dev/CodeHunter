@@ -1,28 +1,32 @@
 """Rank local visual text evidence and subtitles from the same source."""
-from collections import defaultdict
-
 from .correlation import correlate_subtitles
 from .search import Candidate, RulesClassifier, example_pattern, rank_text
 
 
-def search_text_observations(result, subtitles, profile, *, classifier=None):
+def search_text_observations(result, subtitles, profile, *, classifier=None, checkpoint=lambda: None):
     """Rank every supplied observation by description or examples without losing evidence."""
     if classifier is None:
         classifier = RulesClassifier(profile)
     subtitles = tuple(subtitles)
-    overlapping = defaultdict(list)
+    rows = {row["id"]: row for row in result["detections"]}
+    baseline = {}
+    for row in rows.values():
+        checkpoint()
+        baseline[row["id"]] = classifier.score(Candidate(row["text"], row.get("ocr_line") or ""))
+    overlapping = {}
     for detection_id, cue in correlate_subtitles(result, subtitles):
-        overlapping[detection_id].append(cue)
+        checkpoint()
+        row = rows[detection_id]
+        context = row.get("ocr_line") or ""
+        ranked = classifier.score(Candidate(row["text"], f"{context}\n{cue.text}"))
+        previous, _ = overlapping.get(detection_id, (baseline[detection_id], None))
+        if ranked.score > previous.score:
+            overlapping[detection_id] = ranked, cue
 
     matches = []
     for row in result["detections"]:
-        context = row.get("ocr_line") or ""
-        best = classifier.score(Candidate(row["text"], context))
-        selected = None
-        for cue in overlapping.get(row["id"], ()):
-            ranked = classifier.score(Candidate(row["text"], f"{context}\n{cue.text}"))
-            if ranked.score > best.score:
-                best, selected = ranked, cue
+        checkpoint()
+        best, selected = overlapping.get(row["id"], (baseline[row["id"]], None))
         match = {"modality": "ocr", "evidence": row, "relevance": best.score,
                  "relevance_reasons": best.reasons}
         if selected is not None:
@@ -32,6 +36,7 @@ def search_text_observations(result, subtitles, profile, *, classifier=None):
 
     examples = example_pattern(profile.examples)
     for cue in subtitles:
+        checkpoint()
         rank = rank_text(cue.text, classifier, examples)
         matches.append({"modality": "subtitle", "evidence": cue.as_dict(), "relevance": rank.score,
                         "relevance_reasons": rank.reasons})

@@ -78,6 +78,14 @@ def settings(values, *, registry: EngineRegistry | None = None):
                   reuse_identical=reuse, detail=detail)
     if cache_mib:
         config["reuse_cache_mib"] = cache_mib
+    modalities = values.get("modalities", ())
+    if isinstance(modalities, str):
+        modalities = modalities.split(",") if modalities else []
+    if (not isinstance(modalities, (list, tuple)) or
+            any(name not in ("audio", "subtitles") for name in modalities) or len(set(modalities)) != len(modalities)):
+        raise ValueError("Selecciona pistas auxiliares válidas para el análisis.")
+    if modalities:
+        config["modalities"] = list(modalities)
     if kind == "intelligent":
         config["profile"] = SearchProfile.from_mapping(values.get("profile")).as_dict()
     return config
