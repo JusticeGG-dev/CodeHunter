@@ -14,6 +14,17 @@ def lock_evidence(directory):
         # Older processes lock the directory inode on POSIX.
         descriptor = os.open(directory, os.O_RDONLY)
         lock = lock_posix_directory
+    return acquire(descriptor, lock)
+
+
+def lock_workspace(path):
+    flags = os.O_CREAT | os.O_RDWR
+    if os.name == "nt":
+        return acquire(os.open(path, flags | os.O_BINARY, 0o600), lock_windows_file)
+    return acquire(os.open(path, flags, 0o600), lock_posix_directory)
+
+
+def acquire(descriptor, lock):
     try:
         lock(descriptor)
     except BaseException:
