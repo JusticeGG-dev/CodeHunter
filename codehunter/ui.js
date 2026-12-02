@@ -14,6 +14,7 @@ const reasons = {
 };
 let subtitlePage = [];
 let relatedSubtitles = new Map();
+let speechEngine;
 let reviewing;
 let pollTimer;
 let activeUpload;
@@ -326,10 +327,10 @@ function percent(value) {
 }
 
 function showTracks(observations = {}) {
-  const {audio, subtitles} = observations;
+  const {audio, subtitles, speech} = observations;
   const issues = {absent: "El vídeo no contiene una pista compatible.",
     unavailable: "Disponible con un archivo o una descarga completa."};
-  $("track-results").hidden = !audio && !subtitles;
+  $("track-results").hidden = !audio && !subtitles && !speech;
   $("track-results").open = false;
   $("audio-result").hidden = !audio;
   if (audio) $("audio-result").textContent = "Audio · " + (audio.state === "done"
@@ -343,25 +344,44 @@ function showTracks(observations = {}) {
   relatedSubtitles = new Map((subtitles?.related || []).map((item) => [item.detection_id, item]));
   $("subtitle-list").replaceChildren();
   appendSubtitles();
+  $("speech-status").hidden = !speech;
+  $("speech-list").replaceChildren();
+  if (speech) $("speech-status").textContent = "Voz · " + (speech.state === "done"
+    ? speech.engine + " · " + speech.segments.length + " segmentos · marcas estimadas · primeros 30 s" +
+      (speech.link_limit_reached ? " · Se alcanzó el límite de vínculos." : "")
+    : speech.error || issues[speech.state]);
+  for (const segment of speech?.segments || []) {
+    const links = [];
+    if (segment.detection_ids?.length) links.push(segment.detection_ids.length + " apariciones OCR coincidentes");
+    if (segment.subtitle_indices?.length) links.push(segment.subtitle_indices.length + " subtítulos coincidentes");
+    if (segment.relevance != null) links.push("Relevancia " + percent(segment.relevance));
+    if (segment.timing === "clamped") links.push("Intervalo ajustado al audio disponible");
+    const text = [timecode(segment.start_ms), segment.text, ...links].join(" · ");
+    appendTimedItem($("speech-list"), text, segment.start_ms);
+  }
 }
 
 function appendSubtitles() {
   const list = $("subtitle-list");
   for (const cue of subtitlePage.slice(list.children.length, list.children.length + 50)) {
-    const item = document.createElement("li");
     const text = timecode(cue.start_ms) + " · " + cue.text +
       (cue.relevance == null ? "" : " · Relevancia " + percent(cue.relevance));
-    if (cue.start_ms == null || !hasClip) item.textContent = text;
-    else {
-      const position = document.createElement("button");
-      position.type = "button";
-      position.textContent = text;
-      position.addEventListener("click", () => seekAppearance(cue.start_ms));
-      item.append(position);
-    }
-    list.append(item);
+    appendTimedItem(list, text, cue.start_ms);
   }
   $("more-subtitles").hidden = list.children.length === subtitlePage.length;
+}
+
+function appendTimedItem(list, text, timestamp) {
+  const item = document.createElement("li");
+  if (timestamp == null || timestamp < 0 || !hasClip) item.textContent = text;
+  else {
+    const position = document.createElement("button");
+    position.type = "button";
+    position.textContent = text;
+    position.addEventListener("click", () => seekAppearance(timestamp));
+    item.append(position);
+  }
+  list.append(item);
 }
 
 function showWorkspace(job, result, route) {
@@ -732,7 +752,9 @@ $("import").addEventListener("submit", async (event) => {
   config.reuse_identical = $("reuse-identical").checked;
   config.reuse_cache_mib = Number($("reuse-cache-mib").value);
   if (!$("auxiliary-tracks").disabled) {
-    config.modalities = [["read-audio", "audio"], ["read-subtitles", "subtitles"]]
+    const options = [["read-audio", "audio"], ["read-subtitles", "subtitles"]];
+    if (speechEngine) options.push(["read-speech", "speech"]);
+    config.modalities = options
       .filter(([id]) => $(id).checked).map(([, modality]) => modality).join(",");
   }
   $("start").disabled = true;
@@ -771,6 +793,9 @@ $("start").disabled = true;
   try {
     const session = await api("/session");
     token = session.token;
+    speechEngine = session.speech_engine;
+    $("speech-field").hidden = $("speech-engine-description").hidden = !speechEngine;
+    if (speechEngine) $("speech-engine-description").textContent = "Motor de voz local · " + speechEngine;
     $("queue-policy").textContent = session.parallel_jobs === 2
       ? "Pueden coincidir dos trabajos de Vision con un trabajador cada uno. Los demás toman un turno exclusivo."
       : "La aplicación procesa un trabajo a la vez.";

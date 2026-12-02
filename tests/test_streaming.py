@@ -116,12 +116,12 @@ def fixture_origin(directory, media, handler=FixtureOrigin):
 
 
 class App:
-    def __init__(self, origin, cert, directory, parallel_jobs=1):
+    def __init__(self, origin, cert, directory, parallel_jobs=1, server_args=()):
         self.origin = origin
         self.data = directory / "data"
         self.process = subprocess.Popen(
             [sys.executable, "-m", "codehunter.web", "--port", "0", "--data", str(self.data),
-             "--parallel-jobs", str(parallel_jobs)],
+             "--parallel-jobs", str(parallel_jobs), *server_args],
             cwd=PROJECT, env={**os.environ, "SSL_CERT_FILE": str(cert)},
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
         )

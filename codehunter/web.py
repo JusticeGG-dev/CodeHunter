@@ -26,6 +26,7 @@ from .decoding import FORMATS, DecodeError
 from .hls import HLSError, HLSVideo, is_hls
 from .results import group_detections, read_json, write_json
 from .search import tokens
+from .speech import VoskCPU, WhisperCPP
 from .workspace_media import observe_workspace
 
 STATIC = Path(__file__).parent
@@ -60,7 +61,7 @@ def remote_decode_failure(error, media, source_type, streaming):
 
 
 class Jobs:
-    def __init__(self, root, parallel_jobs=1):
+    def __init__(self, root, parallel_jobs=1, *, speech_engine=None, speech_language="auto"):
         self.root = root
         root.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.lock_file = (root / ".lock").open("a")
@@ -77,6 +78,8 @@ class Jobs:
                              error="El programa se cerró antes de terminar el análisis.")
                 write_json(path, state)
         self.parallel_jobs = parallel_jobs
+        self.speech_engine = speech_engine
+        self.speech_language = speech_language
         self.executor = ThreadPoolExecutor(max_workers=parallel_jobs)
         self.lifecycle = threading.Lock()
         self.active = {}
@@ -122,7 +125,8 @@ class Jobs:
             job_id = next(iter(self.pending))
             directory, job, url, source_type, queued_at = self.pending[job_id]
             config = job["config"]
-            exclusive = config["engines"] != ["vision"] or config["workers"] != 1
+            exclusive = (config["engines"] != ["vision"] or config["workers"] != 1 or
+                         "speech" in config.get("modalities", ()))
             if self.active and (exclusive or any(running[1] for running in self.active.values())):
                 break
             del self.pending[job_id]
@@ -224,7 +228,8 @@ class Jobs:
                 result = scan(source, directory, job["config"], progress, checkpoint=checkpoint)
             if job["config"].get("modalities"):
                 self.update(directory, job, observing_tracks=True)
-                result["multimodal"] = observe_workspace(source, result, job["config"], checkpoint, streaming=streaming)
+                result["multimodal"] = observe_workspace(source, result, job["config"], checkpoint, streaming=streaming,
+                                                         speech_engine=self.speech_engine, speech_language=self.speech_language)
             result["metrics"]["retained_source_bytes"] = 0 if streaming else source.stat().st_size
             result["metrics"]["queue_seconds"] = queue_seconds
             result["metrics"]["cpu_scope"] = "process"
@@ -408,7 +413,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_payload(file.read_bytes(), mimetypes.guess_type(file)[0] + "; charset=utf-8")
             return
         if route == "/session":
-            self.json({"token": self.server.token, "parallel_jobs": self.jobs.parallel_jobs})
+            session = {"token": self.server.token, "parallel_jobs": self.jobs.parallel_jobs}
+            if self.jobs.speech_engine is not None:
+                session["speech_engine"] = self.jobs.speech_engine.name
+            self.json(session)
             return
         if route == "/jobs":
             states = [self.jobs.status(path.parent) for path in self.jobs.root.glob("*/job.json")]
@@ -578,16 +586,33 @@ def main():
     parser.add_argument("--data", type=Path, default=Path(".codehunter"))
     parser.add_argument("--parallel-jobs", type=int, choices=(1, 2), default=1,
                         help="Límite experimental de trabajos Vision con un trabajador cada uno.")
+    parser.add_argument("--speech-engine", choices=("whisper.cpp", "vosk"))
+    parser.add_argument("--speech-model", type=Path)
+    parser.add_argument("--speech-binary", type=Path)
+    parser.add_argument("--speech-language", default="auto")
+    parser.add_argument("--speech-accelerator", action="store_true")
     args = parser.parse_args()
     if shutil.which("ffmpeg") is None:
         parser.error("FFmpeg no está en PATH. Instálalo con brew install ffmpeg.")
+    speech_engine = None
+    if args.speech_engine is not None:
+        if args.speech_model is None or (args.speech_engine == "whisper.cpp" and args.speech_binary is None):
+            parser.error("Configura --speech-model y, para whisper.cpp, --speech-binary.")
+        if not re.fullmatch(r"(?:[a-z]{2,3}|auto)", args.speech_language):
+            parser.error("Configura --speech-language con un código de idioma o auto.")
+        try:
+            speech_engine = (WhisperCPP(args.speech_binary, args.speech_model, accelerator=args.speech_accelerator)
+                             if args.speech_engine == "whisper.cpp" else VoskCPU(args.speech_model))
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     except OSError as error:
         parser.error(f"No se pudo abrir el puerto local ({error}). Puedes usar --port 0.")
     with server:
         try:
-            server.jobs = Jobs(args.data.resolve(), parallel_jobs=args.parallel_jobs)
+            server.jobs = Jobs(args.data.resolve(), parallel_jobs=args.parallel_jobs,
+                               speech_engine=speech_engine, speech_language=args.speech_language)
         except ValueError as error:
             parser.error(str(error))
         server.origin = f"http://127.0.0.1:{server.server_port}"
