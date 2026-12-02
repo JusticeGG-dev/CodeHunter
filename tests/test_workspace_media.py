@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from codehunter.core import scan, settings
+from codehunter.speech import SpeechSegment
 from codehunter.web import Jobs
 from codehunter.workspace_media import observe_workspace
 from tests.job_wait import wait_for_job
@@ -86,3 +87,25 @@ class TestWorkspaceMedia(unittest.TestCase):
                                                  lambda: None, streaming=False)
             self.assertEqual(observations["subtitles"]["state"], "failed")
             self.assertEqual(observations["audio"]["state"], "done")
+
+    def test_speech_adds_estimated_cross_references_and_keeps_source_evidence(self):
+        class FixtureSpeech:
+            name = "fixture"
+
+            def transcribe(self, audio, *, language, checkpoint):
+                return [SpeechSegment("Café verde", 50, 400), SpeechSegment("Fuera", 700, 800)]
+
+        with tempfile.TemporaryDirectory() as name:
+            source = make_multimedia(Path(name))
+            config = settings({"kind": "intelligent", "profile": {"description": "Busca café"},
+                               "modalities": ["speech", "subtitles"]})
+            result = {"detections": [{"id": 7, "text": "K7DX-83QP", "timestamp_ms": 199, "image": "7.png"},
+                                     {"id": 9, "text": "VX4P-67HT", "timestamp_ms": 700, "image": "9.png"}]}
+            output = observe_workspace(source, result, config, lambda: None, streaming=False, speech_engine=FixtureSpeech())
+        speech = output["speech"]
+        first, outside = speech["segments"]
+        self.assertEqual((speech["state"], speech["first_sample_seconds"], first["timing"]), ("done", "1/8", "estimated"))
+        self.assertEqual((first["start_ms"], first["end_ms"], first["relevance"]), (175, 525, 0.58))
+        self.assertEqual((first["detection_ids"], first["subtitle_indices"]), ([7], [0]))
+        self.assertEqual((outside["timing"], outside["start_ms"]), ("outside_audio", None))
+        self.assertEqual([row["image"] for row in result["detections"]], ["7.png", "9.png"])

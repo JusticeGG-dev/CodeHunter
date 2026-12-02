@@ -1,15 +1,19 @@
 """Collect optional, bounded observations for a completed local OCR pass."""
+from bisect import bisect_left
+
 import av
 
 from .audio import decode_audio
 from .multimodal import search_text_observations
-from .search import SearchProfile
+from .search import RulesClassifier, SearchProfile, example_pattern, rank_text
+from .speech import transcribe_window
 from .subtitles import extract_subtitles
 
 
 SUBTITLE_COUNT_LIMIT = 12_000
 SUBTITLE_BYTES_LIMIT = 2 * 1024**2
 CONTEXT_PAIR_LIMIT = 2_000_000
+SPEECH_LINK_LIMIT = 2000
 
 
 def audio_summary(source, checkpoint):
@@ -61,9 +65,46 @@ def subtitle_summary(source, result, profile, checkpoint):
     return {"state": "done", "cues": rendered, "related": related, "contextual": contextual}
 
 
-def observe_workspace(source, result, config, checkpoint, *, streaming):
+def speech_summary(source, result, subtitles, config, engine, language, checkpoint):
+    speech = transcribe_window(source, engine, language=language, checkpoint=checkpoint)
+    profile = SearchProfile.from_mapping(config["profile"]) if "profile" in config else None
+    classifier = RulesClassifier(profile) if profile else None
+    literals = example_pattern(profile.examples) if profile else None
+    frames = sorted((row["timestamp_ms"], row["id"]) for row in result["detections"] if row["timestamp_ms"] is not None)
+    times = [stamp for stamp, _ in frames]
+    remaining = SPEECH_LINK_LIMIT
+    limited = False
+    for segment in speech["segments"]:
+        checkpoint()
+        if classifier is not None:
+            rank = rank_text(segment["text"], classifier, literals)
+            segment.update(relevance=rank.score, relevance_reasons=rank.reasons)
+        start, end = segment["start_ms"], segment["end_ms"]
+        if start is None or end is None or start >= end:
+            continue
+        first, last = bisect_left(times, start), bisect_left(times, end)
+        count = min(last - first, remaining)
+        segment["detection_ids"] = [frames[index][1] for index in range(first, first + count)]
+        remaining -= count
+        limited |= first + count < last
+        cues = []
+        for index, cue in enumerate(subtitles):
+            checkpoint()
+            if cue["start_ms"] is None or cue["end_ms"] is None or start >= cue["end_ms"] or end <= cue["start_ms"]:
+                continue
+            if not remaining:
+                limited = True
+                break
+            cues.append(index)
+            remaining -= 1
+        segment["subtitle_indices"] = cues
+    return {"state": "done", **speech, "link_limit_reached": limited}
+
+
+def observe_workspace(source, result, config, checkpoint, *, streaming, speech_engine=None, speech_language="auto"):
     observations = {}
-    for name in config.get("modalities", []):
+    selected = config.get("modalities", ())
+    for name in (name for name in ("audio", "subtitles", "speech") if name in selected):
         checkpoint()
         if streaming:
             observations[name] = {"state": "unavailable"}
@@ -71,8 +112,13 @@ def observe_workspace(source, result, config, checkpoint, *, streaming):
         try:
             if name == "audio":
                 observations[name] = audio_summary(source, checkpoint)
-            else:
+            elif name == "subtitles":
                 observations[name] = subtitle_summary(source, result, config.get("profile"), checkpoint)
+            elif speech_engine is None:
+                observations[name] = {"state": "unavailable", "error": "El servidor local no tiene un motor de voz configurado."}
+            else:
+                cues = observations.get("subtitles", {}).get("cues", ())
+                observations[name] = speech_summary(source, result, cues, config, speech_engine, speech_language, checkpoint)
         except (ValueError, av.FFmpegError, OSError) as error:
             observations[name] = {"state": "failed", "error": str(error)}
     return observations

@@ -20,3 +20,12 @@ La comparación utilizó tres clips propios de voz sintética en español y tres
 | Whisper Python `base` CPU | 0 % | 12,5 % | 63,6 % | 0,42 s |
 
 La medición de Whisper Python excluye la carga inicial registrada por separado. Los otros motores incluyen la carga de pesos por llamada. El control de Metal verificó la inicialización de GPU. Los tres clips no representan tráfico real ni ofrecen un ranking general de precisión. [Datos de la comparación](mediciones/wave-5-voz-motores.json) · [whisper.cpp](https://github.com/ggml-org/whisper.cpp) · [Whisper](https://github.com/openai/whisper) · [Vosk](https://github.com/alphacep/vosk-api)
+
+## Activación en Workspace
+
+```sh
+python -m codehunter.web --speech-engine whisper.cpp --speech-binary /ruta/whisper-cli \
+  --speech-model /ruta/ggml-base.bin --speech-language es
+```
+
+Al iniciar el servidor con un motor local, Motores muestra **Transcribir los primeros 30 segundos** para archivo o descarga completa. Puedes activar o desactivar la transcripción por trabajo. La aplicación muestra el texto, su relevancia cuando la búsqueda tiene perfil y las coincidencias temporales con OCR y subtítulos activados. Las coincidencias de voz usan intervalos estimados. El JSON conserva sus estimaciones originales y los IDs de las evidencias coincidentes. Los trabajos anteriores mantienen sus resultados y la cola da un turno exclusivo a los trabajos con voz.

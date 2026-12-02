@@ -82,7 +82,7 @@ def settings(values, *, registry: EngineRegistry | None = None):
     if isinstance(modalities, str):
         modalities = modalities.split(",") if modalities else []
     if (not isinstance(modalities, (list, tuple)) or
-            any(name not in ("audio", "subtitles") for name in modalities) or len(set(modalities)) != len(modalities)):
+            any(name not in ("audio", "subtitles", "speech") for name in modalities) or len(set(modalities)) != len(modalities)):
         raise ValueError("Selecciona pistas auxiliares válidas para el análisis.")
     if modalities:
         config["modalities"] = list(modalities)

@@ -131,6 +131,8 @@
       <legend>Pistas del vídeo guardado</legend>
       <label class="check"><input id="read-subtitles" type="checkbox"> Leer subtítulos de texto</label>
       <label class="check"><input id="read-audio" type="checkbox"> Examinar la pista de audio</label>
+      <label class="check" id="speech-field" hidden><input id="read-speech" type="checkbox"> Transcribir los primeros 30 segundos</label>
+      <p class="hint" id="speech-engine-description" hidden></p>
       <p class="hint">Disponibles para un archivo o una descarga completa. La pista de audio muestra sus datos técnicos.</p>
     </fieldset>
     <a class="primary-link" href="#import">Volver a nuevo análisis</a>
@@ -219,8 +221,10 @@
     <p id="relevance-explanation" hidden>La relevancia indica cuánto encaja el resultado con tu búsqueda. La confianza OCR indica lo seguro que está el motor de haber leído bien el texto. Una puntuación alta no garantiza que el resultado sea correcto.</p>
     <div id="results-count" aria-live="polite"></div>
     <details id="track-results" hidden>
-      <summary>Audio y subtítulos</summary>
+      <summary>Audio, voz y subtítulos</summary>
       <p id="audio-result" hidden></p>
+      <p id="speech-status" hidden></p>
+      <ul id="speech-list" class="job-list"></ul>
       <p id="subtitle-status" hidden></p>
       <ul id="subtitle-list" class="job-list"></ul>
       <button type="button" id="more-subtitles" hidden>Mostrar más subtítulos</button>
