@@ -41,8 +41,8 @@ class SegmentOrigin(FixtureOrigin):
 
 
 @contextmanager
-def hls_origin(root, media):
-    with fixture_origin(root, media, SegmentOrigin) as (origin, cert):
+def hls_origin(root, media, handler=SegmentOrigin):
+    with fixture_origin(root, media, handler) as (origin, cert):
         origin.requests = Counter()
         with patch.dict(os.environ, SSL_CERT_FILE=str(cert)):
             yield origin, f"https://localhost:{origin.server_port}/video.m3u8"
@@ -88,8 +88,8 @@ class TestHLS(unittest.TestCase):
         clip = b"#EXTINF:1.0,Title\n/sub/clip.ts\n"
         closing = b"#EXT-X-ENDLIST\n"
         url = "https://example.com/vod/video.m3u8"
-        segments, duration, _, _ = parse_playlist(prefix + clip + closing, url)
-        self.assertEqual((segments, duration), (["https://example.com/sub/clip.ts"], 1))
+        playlist = parse_playlist(prefix + clip + closing, url)
+        self.assertEqual((playlist.segments, playlist.duration), (("https://example.com/sub/clip.ts",), 1))
         for material, code in ((prefix + clip, "hls_live"),
                                (prefix + b"#EXT-X-DISCONTINUITY\n" + clip + closing, "hls_unsupported"),
                                (prefix + b"#EXT-X-KEY:METHOD=AES-128\n" + clip + closing, "hls_unsupported"),
