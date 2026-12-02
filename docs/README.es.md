@@ -1,4 +1,6 @@
-# CodeHunter v0.3 Alpha
+# CodeHunter en la rama `main`
+
+La release pública es **v0.3.0 Alpha**. Este manual describe las capacidades de desarrollo disponibles en `main`. Ubuntu 24.04 y Windows Server 2025 ejecutan la prueba de Workspace con PaddleOCR y Chrome. macOS también permite Apple Vision. [Validación por plataforma](workspace-portable.md)
 
 CodeHunter es un motor modular de percepción audiovisual. La primera versión Alpha implementa análisis de texto en vídeo autorizado y conserva fotogramas originales como evidencia. La validación funcional se realizó en macOS con Apple Silicon. FFmpeg decodifica los fotogramas a través de PyAV. El motor predeterminado es Apple Vision y también puedes usar PaddleOCR o combinar ambos. La aplicación web escucha en `127.0.0.1`. El modo streaming analiza la fuente HTTPS en memoria y guarda los fotogramas seleccionados como evidencia, las detecciones y las revisiones. El núcleo también se puede importar desde Python.
 
@@ -56,7 +58,18 @@ Abre la dirección que imprime la terminal, por defecto `http://127.0.0.1:8879`.
 - El streaming entrega a FFmpeg un flujo HTTPS con lectura por bloques en memoria. Usa rangos de bytes cuando el origen los admite. Si el servidor solo permite lectura secuencial, el contenedor debe poder decodificarse de principio a fin sin saltar hacia atrás, como un MP4 con metadatos al inicio. Como alternativa, puedes seleccionar **Descarga completa**.
 - yt-dlp resuelve páginas que ofrecen una representación de vídeo como archivo HTTPS. Ambos modos usan el mismo criterio de selección y conservan la resolución, los fotogramas y el PTS de esa representación. Algunas páginas ofrecen el audio por separado. CodeHunter analiza el archivo seleccionado y el clip solo puede incluir el audio que traiga ese archivo.
 - Al fallar el análisis de un enlace, el estado del trabajo conserva la fase en `failure_phase`. Si FFmpeg no puede leer una respuesta anunciada como HTML, el diagnóstico indica que puede tratarse de una página de vídeo. Si falla con una fuente que solo permite lectura secuencial, el mensaje sugiere **Descarga completa**. Al reportar una incidencia, incluye la fase, el mensaje y el modo de adquisición, y omite credenciales, cookies y enlaces firmados.
-- El soporte se limita a vídeos bajo demanda servidos como archivos. Las emisiones en directo, las listas de reproducción, los manifiestos HLS/DASH, el inicio de sesión y el contenido protegido por DRM quedan fuera del alcance. El OCR y la revisión se ejecutan en el Mac.
+- Las listas multimedia HLS terminadas funcionan a través de HTTPS, con MPEG-TS o fMP4 y rangos compatibles. El monitor de directos se ejecuta por separado y Workspace muestra sus lotes en **Directos**. Los manifiestos maestros, DASH, el cifrado y el inicio de sesión interactivo quedan fuera de estas rutas. [Fuentes HLS](hls.md)
+
+## Directos e integraciones locales
+
+```sh
+python -m codehunter.hls_monitor 'https://example.invalid/media-autorizada.m3u8' ./monitor.sqlite3 --authorized --multitrack
+python -m codehunter.web --monitor camara=./monitor.sqlite3
+```
+
+Sustituye la URL de ejemplo por una lista multimedia propia o autorizada con fMP4 independiente. **Directos** muestra el último lote y las pistas recogidas. El modo multipista conserva los PTS nativos y las fechas UTC declaradas por la lista. La calibración con un reloj externo y el chat oficial requieren validación propia. En los archivos guardados, se puede activar [voz local](voz-local.md) y [subtítulos](subtitles.md) por trabajo.
+
+El [SDK y MCP](sdk-mcp.md) consultan trabajos, evidencia y eventos por cursor. MCP habilita envíos solo si quien inicia el servidor configura una lista de alias autorizados. El detector local de objetos está disponible como [control experimental](objetos-locales.md).
 
 ## Precisión y límites
 
