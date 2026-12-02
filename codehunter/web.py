@@ -23,6 +23,7 @@ from . import __version__
 from .acquisition import MAX_SOURCE, Cancelled, HTTPSMedia, download, https_url, resolve_page
 from .core import default_registry, scan, settings
 from .decoding import FORMATS, DecodeError
+from .hls import HLSError, HLSVideo, is_hls
 from .results import group_detections, read_json, write_json
 from .search import tokens
 
@@ -42,6 +43,8 @@ COLUMNS = (
 
 
 def remote_decode_failure(error, media, source_type, streaming):
+    if isinstance(media, HLSVideo):
+        return {"error_code": "hls_video_decode", "error": str(error)}
     if media.content_type in {"text/html", "application/xhtml+xml"}:
         message = "La fuente devolvió contenido de tipo HTML que FFmpeg no pudo abrir como vídeo."
         if source_type == "direct":
@@ -199,8 +202,16 @@ class Jobs:
                     url, supplied = resolve_page(url, checkpoint)
                     headers.update(supplied)
                 self.update(directory, job, state="streaming" if streaming else "downloading")
-                with HTTPSMedia(url, headers, checkpoint, streaming=streaming) as media:
-                    if streaming:
+                with HTTPSMedia(url, headers, checkpoint, streaming=streaming) as response:
+                    media = response
+                    if is_hls(response):
+                        if not streaming:
+                            raise HLSError("hls_requires_stream", "Para una lista HLS, selecciona «Streaming · guardar solo evidencias».")
+                        media = HLSVideo(response, headers, checkpoint)
+                        result = scan(media, directory, job["config"], progress, checkpoint=checkpoint)
+                        result["metrics"]["hls"] = {"segments": media.segments_read, "bytes": media.bytes_read,
+                                                     "retries": media.retries}
+                    elif streaming:
                         result = scan(media, directory, job["config"], progress, checkpoint=checkpoint)
                     else:
                         download(media, partial, bytes_progress)
@@ -231,7 +242,9 @@ class Jobs:
                         self.update(directory, job, state="cancelled")
                     else:
                         details = {"error": str(error) or type(error).__name__}
-                        if media is not None and isinstance(error, DecodeError):
+                        if isinstance(error, HLSError):
+                            details["error_code"] = error.code
+                        elif media is not None and isinstance(error, DecodeError):
                             details.update(remote_decode_failure(error, media, source_type, streaming))
                         self.update(directory, job, state="failed", failure_phase=job["state"], **details)
         finally:

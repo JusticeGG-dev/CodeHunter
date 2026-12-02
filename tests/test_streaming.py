@@ -92,7 +92,7 @@ class FixtureOrigin(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def fixture_origin(directory, media):
+def fixture_origin(directory, media, handler=FixtureOrigin):
     key, cert = directory / "key.pem", directory / "cert.pem"
     subprocess.run([
         "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
@@ -101,7 +101,7 @@ def fixture_origin(directory, media):
     ], check=True, capture_output=True)
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.load_cert_chain(cert, key)
-    with ThreadingHTTPServer(("127.0.0.1", 0), FixtureOrigin) as origin:
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as origin:
         origin.socket = tls.wrap_socket(origin.socket, server_side=True)
         origin.media, origin.ranges = media, []
         origin.blocked, origin.release = threading.Event(), threading.Event()
