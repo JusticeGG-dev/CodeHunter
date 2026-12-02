@@ -1,4 +1,4 @@
-"""Detect objects in local video with an optional offline model."""
+"""Detect objects or search for similar whole frames in local video."""
 import argparse
 import json
 import tempfile
@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
 
 from .decoding import decoded_video, display_image
 from .results import write_json
@@ -39,6 +39,36 @@ class VisualEngine(Protocol):
     name: str
 
     def detect(self, image: Image.Image) -> list[ObjectDetection]: ...
+
+
+class ImageReference:
+    """Rank similarly composed whole frames using a bounded offline fingerprint."""
+
+    name = "image-reference"
+
+    def __init__(self, path, *, threshold=0.90):
+        if not 0 < threshold <= 1:
+            raise ValueError("El umbral de similitud debe estar entre 0 y 1.")
+        with Image.open(path) as image:
+            if image.width * image.height > 16_000_000:
+                raise ValueError("La imagen de referencia supera los 16 megapíxeles.")
+            self.reference = self.fingerprint(ImageOps.exif_transpose(image))
+        self.threshold = threshold
+
+    @staticmethod
+    def fingerprint(image):
+        colors = image.convert("RGB").resize((24, 24), Image.Resampling.LANCZOS)
+        edges = colors.convert("L").filter(ImageFilter.FIND_EDGES).crop((1, 1, 23, 23))
+        return colors, edges
+
+    def detect(self, image):
+        distances = []
+        for candidate, reference in zip(self.fingerprint(image), self.reference, strict=True):
+            channels = ImageStat.Stat(ImageChops.difference(candidate, reference)).mean
+            distances.append(sum(channels) / (len(channels) * 255))
+        color, edges = distances
+        score = 1 - (0.65 * color + 0.35 * edges)
+        return [ObjectDetection("image reference", score, (0.0, 0.0, 1.0, 1.0))] if score >= self.threshold else []
 
 
 class YOLOXCPU:
@@ -156,12 +186,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("video", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--model", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--model", type=Path)
+    source.add_argument("--reference", type=Path)
     parser.add_argument("--frames", type=int, default=MAX_FRAMES)
-    parser.add_argument("--threshold", type=float, default=0.35)
+    parser.add_argument("--threshold", type=float)
     args = parser.parse_args()
     try:
-        report = scan_objects(args.video, args.output, YOLOXCPU(args.model, threshold=args.threshold), max_frames=args.frames)
+        options = {"threshold": args.threshold} if args.threshold is not None else {}
+        engine = ImageReference(args.reference, **options) if args.reference else YOLOXCPU(args.model, **options)
+        report = scan_objects(args.video, args.output, engine, max_frames=args.frames)
     except (OSError, ValueError) as error:
         parser.error(str(error))
     print(json.dumps({key: report[key] for key in ("engine", "frames_analyzed", "coverage_limited")}))
