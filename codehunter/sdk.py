@@ -73,6 +73,16 @@ class Client:
             raise ValueError("El cursor de eventos debe ser un entero no negativo.")
         return self._request("GET", self._job_path(job_id) + f"/events?after={after}")
 
+    def list_live_sources(self):
+        return self._request("GET", "/live")
+
+    def list_live_events(self, source_id, *, after=0):
+        if not isinstance(source_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", source_id):
+            raise ValueError("Selecciona un identificador de directo configurado en Workspace.")
+        if type(after) is not int or not 0 <= after < 10**14:
+            raise ValueError("El cursor de eventos debe ser un entero no negativo.")
+        return self._request("GET", f"/live/{source_id}/events?after={after}")
+
     def get_evidence(self, job_id, image):
         if not isinstance(image, str) or not re.fullmatch(r"[0-9]+\.png", image):
             raise ValueError("Usa el nombre PNG que figura en el resultado del trabajo.")

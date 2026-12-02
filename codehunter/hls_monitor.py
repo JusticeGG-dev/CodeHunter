@@ -47,9 +47,22 @@ def list_events(path, *, after=0):
     if type(after) is not int or not 0 <= after < 2**63:
         raise ValueError("El cursor de eventos debe ser un entero no negativo.")
     database = Path(path).resolve(strict=True).as_uri()
-    with closing(sqlite3.connect(database + "?mode=ro", uri=True)) as db:
+    with closing(sqlite3.connect(database + "?mode=ro", uri=True, timeout=1)) as db:
         events = db.execute("SELECT id, payload FROM events WHERE id > ? ORDER BY id", (after,))
         return [{"event_id": identifier, **json.loads(payload)} for identifier, payload in events]
+
+
+def monitor_summary(path):
+    database = Path(path).resolve(strict=True).as_uri()
+    with closing(sqlite3.connect(database + "?mode=ro", uri=True, timeout=1)) as db:
+        db.execute("BEGIN")
+        source = db.execute("SELECT cursor, closed FROM source WHERE id = 1").fetchone()
+        event = db.execute("SELECT id, payload FROM events ORDER BY id DESC LIMIT 1").fetchone()
+    if source is None:
+        return {"state": "waiting", "next_sequence": None, "last_event": None}
+    last = {"event_id": event[0], **json.loads(event[1])} if event else None
+    return {"state": "closed" if source[1] else "observed" if last else "waiting",
+            "next_sequence": int(source[0]), "last_event": last}
 
 
 def run_monitor(url, path, *, batch_segments, idle_limit, batches=None, on_event=lambda event: None,
