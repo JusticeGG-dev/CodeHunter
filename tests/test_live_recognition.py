@@ -2,10 +2,14 @@
 import tempfile
 import unittest
 import wave
+from fractions import Fraction
 from pathlib import Path
 from unittest.mock import patch
 
+import av
+
 from codehunter.hls_monitor import list_events, run_monitor
+from codehunter.live_recognition import LiveRecognition
 from codehunter.speech import SpeechSegment
 from tests.test_hls import hls_origin
 from tests.test_hls_renditions import cursors, media_fixture, monitor_args
@@ -66,6 +70,23 @@ class TestLiveRecognition(unittest.TestCase):
         timed = [row["start_ms"] for row in windows if row["start_ms"] is not None]
         self.assertEqual(timed, sorted(timed))
         self.assertTrue(any(row["start_ms"] is None and row["timing"] == "outside_audio" for row in windows))
+
+    def test_audio_clock_gap_closes_the_window_without_merging_unrelated_timestamps(self):
+        voice = FixtureVoice()
+        live = LiveRecognition(speech=voice, window_ms=1000, checkpoint=lambda: None)
+        for pts in (0, 20_000):
+            frame = av.AudioFrame(format="s16", layout="mono", samples=1600)
+            frame.sample_rate = 16_000
+            frame.pts = pts
+            frame.time_base = Fraction(1, 16_000)
+            frame.planes[0].update(bytes(frame.planes[0].buffer_size))
+            live.observe("audio", frame)
+        result = live.finish()["speech"]
+        self.assertEqual(result["clock_gaps"], 1)
+        self.assertEqual(result["samples"], 3200)
+        self.assertEqual(voice.lengths, [1600, 1600])
+        self.assertEqual([row["window_pts_seconds"] for row in result["observations"]], ["0", "5/4"])
+        self.assertEqual([row["timing"] for row in result["observations"]], ["clamped", "clamped"])
 
     def test_recognition_limit_keeps_video_audio_and_subtitle_cursors_uncommitted(self):
         with tempfile.TemporaryDirectory() as name:
