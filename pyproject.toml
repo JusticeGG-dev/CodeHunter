@@ -15,6 +15,7 @@ dynamic = ["version", "dependencies", "optional-dependencies"]
 version = {attr = "codehunter.__version__"}
 dependencies = {file = ["requirements.txt"]}
 optional-dependencies.paddle = {file = ["requirements-paddle.txt"]}
+optional-dependencies.mcp = {file = ["requirements-mcp.txt"]}
 
 [tool.setuptools.packages.find]
 include = ["codehunter"]
