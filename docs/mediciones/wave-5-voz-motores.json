@@ -1,0 +1,727 @@
+{
+  "corpus": "Tres clips propios de voz sintética en español, tres repeticiones por motor",
+  "platform": "Apple M5, macOS 27.0",
+  "notes": "Los tiempos de Whisper Python excluyen la carga inicial registrada por separado. Los adaptadores binarios cargan sus pesos en cada llamada. Las mediciones no son una comparación general de rendimiento.",
+  "engines": [
+    {
+      "backend": "whisper.cpp CPU",
+      "version": "1.9.5",
+      "setup_seconds": 0.1494040829129517,
+      "process_peak_rss_bytes": 42778624,
+      "child_peak_rss_bytes": 307429376,
+      "results": [
+        {
+          "case": "clean",
+          "repeat": 1,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la caja contiene café verde.",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 1.0683066661003977,
+          "sha256": "32bce30a5d090f3bb869ae9975e2041e18506dc8af007d63d9f8428e7c4ddcdb",
+          "segments": [
+            [
+              "Código azul confirmado, la caja contiene café verde.",
+              0,
+              7000
+            ]
+          ],
+          "out_of_bounds_ends": 1
+        },
+        {
+          "case": "noise",
+          "repeat": 1,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la caja contiene café verde.",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 1.1157603750471026,
+          "sha256": "db1d2d54f81bde0f1c3447d7e69c50db1f7a311411496b38c36ea21b434cef46",
+          "segments": [
+            [
+              "Código azul confirmado, la caja contiene café verde.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "spoken-code",
+          "repeat": 1,
+          "reference": "El código es ka siete de equis, ocho tres cu pe.",
+          "observed": "El código es casiete de X, 8,3 QB.",
+          "word_error_rate": 0.6363636363636364,
+          "literal_code_present": false,
+          "source_duration_ms": 4486.375,
+          "seconds": 0.7443449581041932,
+          "sha256": "fd416cd2e4210b3d8156a1510b50cc6950d8752b6020563bdf6b2d709496f667",
+          "segments": [
+            [
+              "El código es casiete de X, 8,3 QB.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "clean",
+          "repeat": 2,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la caja contiene café verde.",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.6391437079291791,
+          "sha256": "32bce30a5d090f3bb869ae9975e2041e18506dc8af007d63d9f8428e7c4ddcdb",
+          "segments": [
+            [
+              "Código azul confirmado, la caja contiene café verde.",
+              0,
+              7000
+            ]
+          ],
+          "out_of_bounds_ends": 1
+        },
+        {
+          "case": "noise",
+          "repeat": 2,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la caja contiene café verde.",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.6132580421399325,
+          "sha256": "db1d2d54f81bde0f1c3447d7e69c50db1f7a311411496b38c36ea21b434cef46",
+          "segments": [
+            [
+              "Código azul confirmado, la caja contiene café verde.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "spoken-code",
+          "repeat": 2,
+          "reference": "El código es ka siete de equis, ocho tres cu pe.",
+          "observed": "El código es casiete de X, 8,3 QB.",
+          "word_error_rate": 0.6363636363636364,
+          "literal_code_present": false,
+          "source_duration_ms": 4486.375,
+          "seconds": 0.5189974159002304,
+          "sha256": "fd416cd2e4210b3d8156a1510b50cc6950d8752b6020563bdf6b2d709496f667",
+          "segments": [
+            [
+              "El código es casiete de X, 8,3 QB.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "clean",
+          "repeat": 3,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la caja contiene café verde.",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.5989572079852223,
+          "sha256": "32bce30a5d090f3bb869ae9975e2041e18506dc8af007d63d9f8428e7c4ddcdb",
+          "segments": [
+            [
+              "Código azul confirmado, la caja contiene café verde.",
+              0,
+              7000
+            ]
+          ],
+          "out_of_bounds_ends": 1
+        },
+        {
+          "case": "noise",
+          "repeat": 3,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la caja contiene café verde.",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.5906733330339193,
+          "sha256": "db1d2d54f81bde0f1c3447d7e69c50db1f7a311411496b38c36ea21b434cef46",
+          "segments": [
+            [
+              "Código azul confirmado, la caja contiene café verde.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "spoken-code",
+          "repeat": 3,
+          "reference": "El código es ka siete de equis, ocho tres cu pe.",
+          "observed": "El código es casiete de X, 8,3 QB.",
+          "word_error_rate": 0.6363636363636364,
+          "literal_code_present": false,
+          "source_duration_ms": 4486.375,
+          "seconds": 0.5412100830581039,
+          "sha256": "fd416cd2e4210b3d8156a1510b50cc6950d8752b6020563bdf6b2d709496f667",
+          "segments": [
+            [
+              "El código es casiete de X, 8,3 QB.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        }
+      ]
+    },
+    {
+      "backend": "whisper.cpp Metal",
+      "version": "1.9.5",
+      "setup_seconds": 0.09649658389389515,
+      "process_peak_rss_bytes": 41959424,
+      "child_peak_rss_bytes": 388087808,
+      "results": [
+        {
+          "case": "clean",
+          "repeat": 1,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la caja contiene café verde.",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 11.592768334085122,
+          "sha256": "32bce30a5d090f3bb869ae9975e2041e18506dc8af007d63d9f8428e7c4ddcdb",
+          "segments": [
+            [
+              "Código azul confirmado, la caja contiene café verde.",
+              0,
+              7000
+            ]
+          ],
+          "out_of_bounds_ends": 1
+        },
+        {
+          "case": "noise",
+          "repeat": 1,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la caja contiene café verde.",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.35533812502399087,
+          "sha256": "db1d2d54f81bde0f1c3447d7e69c50db1f7a311411496b38c36ea21b434cef46",
+          "segments": [
+            [
+              "Código azul confirmado, la caja contiene café verde.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "spoken-code",
+          "repeat": 1,
+          "reference": "El código es ka siete de equis, ocho tres cu pe.",
+          "observed": "El código es casiete de X, 8,3 QB.",
+          "word_error_rate": 0.6363636363636364,
+          "literal_code_present": false,
+          "source_duration_ms": 4486.375,
+          "seconds": 0.28242754098027945,
+          "sha256": "fd416cd2e4210b3d8156a1510b50cc6950d8752b6020563bdf6b2d709496f667",
+          "segments": [
+            [
+              "El código es casiete de X, 8,3 QB.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "clean",
+          "repeat": 2,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la caja contiene café verde.",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.31098833307623863,
+          "sha256": "32bce30a5d090f3bb869ae9975e2041e18506dc8af007d63d9f8428e7c4ddcdb",
+          "segments": [
+            [
+              "Código azul confirmado, la caja contiene café verde.",
+              0,
+              7000
+            ]
+          ],
+          "out_of_bounds_ends": 1
+        },
+        {
+          "case": "noise",
+          "repeat": 2,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la caja contiene café verde.",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.31182383303530514,
+          "sha256": "db1d2d54f81bde0f1c3447d7e69c50db1f7a311411496b38c36ea21b434cef46",
+          "segments": [
+            [
+              "Código azul confirmado, la caja contiene café verde.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "spoken-code",
+          "repeat": 2,
+          "reference": "El código es ka siete de equis, ocho tres cu pe.",
+          "observed": "El código es casiete de X, 8,3 QB.",
+          "word_error_rate": 0.6363636363636364,
+          "literal_code_present": false,
+          "source_duration_ms": 4486.375,
+          "seconds": 0.3169335830025375,
+          "sha256": "fd416cd2e4210b3d8156a1510b50cc6950d8752b6020563bdf6b2d709496f667",
+          "segments": [
+            [
+              "El código es casiete de X, 8,3 QB.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "clean",
+          "repeat": 3,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la caja contiene café verde.",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.3172723341267556,
+          "sha256": "32bce30a5d090f3bb869ae9975e2041e18506dc8af007d63d9f8428e7c4ddcdb",
+          "segments": [
+            [
+              "Código azul confirmado, la caja contiene café verde.",
+              0,
+              7000
+            ]
+          ],
+          "out_of_bounds_ends": 1
+        },
+        {
+          "case": "noise",
+          "repeat": 3,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la caja contiene café verde.",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.41991179110482335,
+          "sha256": "db1d2d54f81bde0f1c3447d7e69c50db1f7a311411496b38c36ea21b434cef46",
+          "segments": [
+            [
+              "Código azul confirmado, la caja contiene café verde.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "spoken-code",
+          "repeat": 3,
+          "reference": "El código es ka siete de equis, ocho tres cu pe.",
+          "observed": "El código es casiete de X, 8,3 QB.",
+          "word_error_rate": 0.6363636363636364,
+          "literal_code_present": false,
+          "source_duration_ms": 4486.375,
+          "seconds": 0.38332904200069606,
+          "sha256": "fd416cd2e4210b3d8156a1510b50cc6950d8752b6020563bdf6b2d709496f667",
+          "segments": [
+            [
+              "El código es casiete de X, 8,3 QB.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        }
+      ]
+    },
+    {
+      "backend": "Vosk CPU",
+      "version": "0.3.44",
+      "setup_seconds": 0.9391458749305457,
+      "process_peak_rss_bytes": 202063872,
+      "child_peak_rss_bytes": 0,
+      "results": [
+        {
+          "case": "clean",
+          "repeat": 1,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "código azul confirmado la caja contiene café verde",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.42038379213772714,
+          "sha256": "32bce30a5d090f3bb869ae9975e2041e18506dc8af007d63d9f8428e7c4ddcdb",
+          "segments": [
+            [
+              "código azul confirmado la caja contiene café verde",
+              1230,
+              4290
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "noise",
+          "repeat": 1,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "código azul confirmado la caja contiene café verde",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.539180041057989,
+          "sha256": "db1d2d54f81bde0f1c3447d7e69c50db1f7a311411496b38c36ea21b434cef46",
+          "segments": [
+            [
+              "código azul confirmado la caja contiene café verde",
+              1230,
+              4260
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "spoken-code",
+          "repeat": 1,
+          "reference": "El código es ka siete de equis, ocho tres cu pe.",
+          "observed": "el código es casi siete de equis ocho tres gripe",
+          "word_error_rate": 0.2727272727272727,
+          "literal_code_present": false,
+          "source_duration_ms": 4486.375,
+          "seconds": 0.3476420419756323,
+          "sha256": "fd416cd2e4210b3d8156a1510b50cc6950d8752b6020563bdf6b2d709496f667",
+          "segments": [
+            [
+              "el código es casi siete de equis ocho tres gripe",
+              1230,
+              3840
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "clean",
+          "repeat": 2,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "código azul confirmado la caja contiene café verde",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.358968208078295,
+          "sha256": "32bce30a5d090f3bb869ae9975e2041e18506dc8af007d63d9f8428e7c4ddcdb",
+          "segments": [
+            [
+              "código azul confirmado la caja contiene café verde",
+              1230,
+              4290
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "noise",
+          "repeat": 2,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "código azul confirmado la caja contiene café verde",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.5073642909992486,
+          "sha256": "db1d2d54f81bde0f1c3447d7e69c50db1f7a311411496b38c36ea21b434cef46",
+          "segments": [
+            [
+              "código azul confirmado la caja contiene café verde",
+              1230,
+              4260
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "spoken-code",
+          "repeat": 2,
+          "reference": "El código es ka siete de equis, ocho tres cu pe.",
+          "observed": "el código es casi siete de equis ocho tres gripe",
+          "word_error_rate": 0.2727272727272727,
+          "literal_code_present": false,
+          "source_duration_ms": 4486.375,
+          "seconds": 0.3674701249692589,
+          "sha256": "fd416cd2e4210b3d8156a1510b50cc6950d8752b6020563bdf6b2d709496f667",
+          "segments": [
+            [
+              "el código es casi siete de equis ocho tres gripe",
+              1260,
+              3840
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "clean",
+          "repeat": 3,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "código azul confirmado la caja contiene café verde",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.3395660840906203,
+          "sha256": "32bce30a5d090f3bb869ae9975e2041e18506dc8af007d63d9f8428e7c4ddcdb",
+          "segments": [
+            [
+              "código azul confirmado la caja contiene café verde",
+              1230,
+              4290
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "noise",
+          "repeat": 3,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "código azul confirmado la caja contiene café verde",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.4617928331717849,
+          "sha256": "db1d2d54f81bde0f1c3447d7e69c50db1f7a311411496b38c36ea21b434cef46",
+          "segments": [
+            [
+              "código azul confirmado la caja contiene café verde",
+              1230,
+              4260
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "spoken-code",
+          "repeat": 3,
+          "reference": "El código es ka siete de equis, ocho tres cu pe.",
+          "observed": "el código es casi siete de equis ocho tres gripe",
+          "word_error_rate": 0.2727272727272727,
+          "literal_code_present": false,
+          "source_duration_ms": 4486.375,
+          "seconds": 0.3075243749190122,
+          "sha256": "fd416cd2e4210b3d8156a1510b50cc6950d8752b6020563bdf6b2d709496f667",
+          "segments": [
+            [
+              "el código es casi siete de equis ocho tres gripe",
+              1260,
+              3840
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        }
+      ]
+    },
+    {
+      "backend": "Whisper Python CPU",
+      "version": "20250625",
+      "setup_seconds": 13.025690290844068,
+      "process_peak_rss_bytes": 794001408,
+      "child_peak_rss_bytes": 15581184,
+      "results": [
+        {
+          "case": "clean",
+          "repeat": 1,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la caja contiene café verde.",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.6993154170922935,
+          "sha256": "32bce30a5d090f3bb869ae9975e2041e18506dc8af007d63d9f8428e7c4ddcdb",
+          "segments": [
+            [
+              " Código azul confirmado, la caja contiene café verde.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "noise",
+          "repeat": 1,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la casa contiene café verde.",
+          "word_error_rate": 0.125,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.40180883393622935,
+          "sha256": "db1d2d54f81bde0f1c3447d7e69c50db1f7a311411496b38c36ea21b434cef46",
+          "segments": [
+            [
+              " Código azul confirmado, la casa contiene café verde.",
+              0,
+              5000
+            ]
+          ],
+          "out_of_bounds_ends": 1
+        },
+        {
+          "case": "spoken-code",
+          "repeat": 1,
+          "reference": "El código es ka siete de equis, ocho tres cu pe.",
+          "observed": "El código es casiete de X, 8 3QP.",
+          "word_error_rate": 0.6363636363636364,
+          "literal_code_present": false,
+          "source_duration_ms": 4486.375,
+          "seconds": 0.4516663341782987,
+          "sha256": "fd416cd2e4210b3d8156a1510b50cc6950d8752b6020563bdf6b2d709496f667",
+          "segments": [
+            [
+              " El código es casiete de X, 8 3QP.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "clean",
+          "repeat": 2,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la caja contiene café verde.",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.4246044158935547,
+          "sha256": "32bce30a5d090f3bb869ae9975e2041e18506dc8af007d63d9f8428e7c4ddcdb",
+          "segments": [
+            [
+              " Código azul confirmado, la caja contiene café verde.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "noise",
+          "repeat": 2,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la casa contiene café verde.",
+          "word_error_rate": 0.125,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.5001927500125021,
+          "sha256": "db1d2d54f81bde0f1c3447d7e69c50db1f7a311411496b38c36ea21b434cef46",
+          "segments": [
+            [
+              " Código azul confirmado, la casa contiene café verde.",
+              0,
+              5000
+            ]
+          ],
+          "out_of_bounds_ends": 1
+        },
+        {
+          "case": "spoken-code",
+          "repeat": 2,
+          "reference": "El código es ka siete de equis, ocho tres cu pe.",
+          "observed": "El código es casiete de X, 8 3QP.",
+          "word_error_rate": 0.6363636363636364,
+          "literal_code_present": false,
+          "source_duration_ms": 4486.375,
+          "seconds": 0.4609172500204295,
+          "sha256": "fd416cd2e4210b3d8156a1510b50cc6950d8752b6020563bdf6b2d709496f667",
+          "segments": [
+            [
+              " El código es casiete de X, 8 3QP.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "clean",
+          "repeat": 3,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la caja contiene café verde.",
+          "word_error_rate": 0.0,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.3810339157935232,
+          "sha256": "32bce30a5d090f3bb869ae9975e2041e18506dc8af007d63d9f8428e7c4ddcdb",
+          "segments": [
+            [
+              " Código azul confirmado, la caja contiene café verde.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        },
+        {
+          "case": "noise",
+          "repeat": 3,
+          "reference": "Código azul confirmado. La caja contiene café verde.",
+          "observed": "Código azul confirmado, la casa contiene café verde.",
+          "word_error_rate": 0.125,
+          "literal_code_present": null,
+          "source_duration_ms": 4946.8125,
+          "seconds": 0.4001778338570148,
+          "sha256": "db1d2d54f81bde0f1c3447d7e69c50db1f7a311411496b38c36ea21b434cef46",
+          "segments": [
+            [
+              " Código azul confirmado, la casa contiene café verde.",
+              0,
+              5000
+            ]
+          ],
+          "out_of_bounds_ends": 1
+        },
+        {
+          "case": "spoken-code",
+          "repeat": 3,
+          "reference": "El código es ka siete de equis, ocho tres cu pe.",
+          "observed": "El código es casiete de X, 8 3QP.",
+          "word_error_rate": 0.6363636363636364,
+          "literal_code_present": false,
+          "source_duration_ms": 4486.375,
+          "seconds": 0.3187331249937415,
+          "sha256": "fd416cd2e4210b3d8156a1510b50cc6950d8752b6020563bdf6b2d709496f667",
+          "segments": [
+            [
+              " El código es casiete de X, 8 3QP.",
+              0,
+              4000
+            ]
+          ],
+          "out_of_bounds_ends": 0
+        }
+      ]
+    }
+  ]
+}
