@@ -74,7 +74,8 @@ def read_bounded(media, maximum):
 
 def program_date_time(value):
     """Normalize an explicit, zoned HLS wall-clock tag, or mark it invalid."""
-    pattern = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+    pattern = (r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+               r"(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9])")
     if not re.fullmatch(pattern, value):
         return ""
     try:

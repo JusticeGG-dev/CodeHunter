@@ -14,7 +14,7 @@ import av
 from codehunter.acquisition import HTTPSMedia
 from codehunter.core import scan, settings
 from codehunter.decoding import decoded_video, display_image
-from codehunter.hls import HLSError, HLSVideo, parse_playlist
+from codehunter.hls import HLSError, HLSVideo, parse_playlist, program_date_time
 from codehunter.web import Jobs
 from tests.job_wait import wait_for_job
 from tests.test_portable_evidence import FixtureEngine
@@ -105,6 +105,15 @@ def scan_fixture(source, output, config, progress, *, checkpoint):
 
 
 class TestHLS(unittest.TestCase):
+    def test_programme_dates_require_a_valid_explicit_timezone(self):
+        for suffix in ("", "+0560", "+24:00", "+2400", "+05:30:01", "-05"):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(program_date_time("2026-01-01T00:00:00.050" + suffix), "")
+        for suffix in ("+0530", "+05:30"):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(program_date_time("2026-01-01T00:00:00.050" + suffix),
+                                 "2025-12-31T18:30:00.050000Z")
+
     def test_exact_byte_ranges_and_implicit_offsets_preserve_video(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)

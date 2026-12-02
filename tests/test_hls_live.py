@@ -141,7 +141,8 @@ class TestHLSLive(unittest.TestCase):
             reference = root / "reference.mp4"
             reference.write_bytes(b"".join(data for path, data in media.items() if not path.endswith(".m3u8")))
             timestamps = hashes(reference)
-            dates = {index: f"2026-01-01T04:30:0{index}.123-05:00" for index in range(4)}
+            dates = {0: "2026-01-01T10:30:00.123+0100", 1: "2026-01-01T04:30:01.123-0500",
+                     2: "2026-01-01T04:30:02.123-05:00", 3: "2026-01-01T04:30:03.123-05:00"}
             versions = [snapshot(100, (0, 1), independent=True, dates=dates), None,
                         snapshot(101, (1, 2, 3), closed=True, independent=True, dates=dates)]
             published = []

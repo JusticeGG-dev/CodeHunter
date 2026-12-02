@@ -1,0 +1,220 @@
+{
+  "environment": "Apple Silicon M5, local HTTPS with producer and reader on one host",
+  "capture_encoding": "binary luma cells containing UTC microseconds and frame index",
+  "run_count": 3,
+  "decoded_frame_stamps": 180,
+  "mapped_frame_minus_capture_us_min": -6401,
+  "mapped_frame_minus_capture_us_max": 265,
+  "runs": [
+    {
+      "playlist_open_at_start": true,
+      "playlist_loads": 7,
+      "segments": [
+        {
+          "sequence": 0,
+          "program_date_time": "2026-12-02T15:44:52.627000Z",
+          "first_capture_utc_us": 1796226292627339,
+          "first_pts": 0,
+          "time_base": "1/15360",
+          "frames": 15,
+          "first_tag_minus_capture_us": -339,
+          "mapped_frame_minus_capture_us_min": -5468,
+          "mapped_frame_minus_capture_us_max": -339
+        },
+        {
+          "sequence": 1,
+          "program_date_time": "2026-12-02T15:44:53.627000Z",
+          "first_capture_utc_us": 1796226293632373,
+          "first_pts": 15360,
+          "time_base": "1/15360",
+          "frames": 15,
+          "first_tag_minus_capture_us": -5373,
+          "mapped_frame_minus_capture_us_min": -5395,
+          "mapped_frame_minus_capture_us_max": -1421
+        },
+        {
+          "sequence": 2,
+          "program_date_time": "2026-12-02T15:44:54.627000Z",
+          "first_capture_utc_us": 1796226294627512,
+          "first_pts": 30720,
+          "time_base": "1/15360",
+          "frames": 15,
+          "first_tag_minus_capture_us": -512,
+          "mapped_frame_minus_capture_us_min": -5362,
+          "mapped_frame_minus_capture_us_max": -512
+        },
+        {
+          "sequence": 3,
+          "program_date_time": "2026-12-02T15:44:55.627000Z",
+          "first_capture_utc_us": 1796226295632382,
+          "first_pts": 46080,
+          "time_base": "1/15360",
+          "frames": 15,
+          "first_tag_minus_capture_us": -5382,
+          "mapped_frame_minus_capture_us_min": -5382,
+          "mapped_frame_minus_capture_us_max": -800
+        }
+      ],
+      "acquisition_seconds": 3.1393978749401867,
+      "raw_program_date_times": [
+        "2026-12-02T16:44:52.627+0100",
+        "2026-12-02T16:44:53.627+0100",
+        "2026-12-02T16:44:54.627+0100",
+        "2026-12-02T16:44:55.627+0100"
+      ],
+      "decoder": "PyAV 19.0.2",
+      "fps": 15,
+      "capture_clock": "time.time_ns recorded in pixels",
+      "hls_clock": "FFmpeg program_date_time",
+      "decoded_frame_stamps": 60,
+      "origin_requests": {
+        "/video.m3u8": 7,
+        "/init.mp4": 1,
+        "/clock-000.m4s": 1,
+        "/clock-001.m4s": 1,
+        "/clock-002.m4s": 1,
+        "/clock-003.m4s": 1
+      }
+    },
+    {
+      "playlist_open_at_start": true,
+      "playlist_loads": 7,
+      "segments": [
+        {
+          "sequence": 0,
+          "program_date_time": "2026-12-02T15:45:52.072000Z",
+          "first_capture_utc_us": 1796226352073344,
+          "first_pts": 0,
+          "time_base": "1/15360",
+          "frames": 15,
+          "first_tag_minus_capture_us": -1344,
+          "mapped_frame_minus_capture_us_min": -6368,
+          "mapped_frame_minus_capture_us_max": -1344
+        },
+        {
+          "sequence": 1,
+          "program_date_time": "2026-12-02T15:45:53.072000Z",
+          "first_capture_utc_us": 1796226353078157,
+          "first_pts": 15360,
+          "time_base": "1/15360",
+          "frames": 15,
+          "first_tag_minus_capture_us": -6157,
+          "mapped_frame_minus_capture_us_min": -6401,
+          "mapped_frame_minus_capture_us_max": -1808
+        },
+        {
+          "sequence": 2,
+          "program_date_time": "2026-12-02T15:45:54.072000Z",
+          "first_capture_utc_us": 1796226354078363,
+          "first_pts": 30720,
+          "time_base": "1/15360",
+          "frames": 15,
+          "first_tag_minus_capture_us": -6363,
+          "mapped_frame_minus_capture_us_min": -6372,
+          "mapped_frame_minus_capture_us_max": -1437
+        },
+        {
+          "sequence": 3,
+          "program_date_time": "2026-12-02T15:45:55.072000Z",
+          "first_capture_utc_us": 1796226355078375,
+          "first_pts": 46080,
+          "time_base": "1/15360",
+          "frames": 15,
+          "first_tag_minus_capture_us": -6375,
+          "mapped_frame_minus_capture_us_min": -6382,
+          "mapped_frame_minus_capture_us_max": -2440
+        }
+      ],
+      "acquisition_seconds": 3.100366499973461,
+      "raw_program_date_times": [
+        "2026-12-02T16:45:52.072+0100",
+        "2026-12-02T16:45:53.072+0100",
+        "2026-12-02T16:45:54.072+0100",
+        "2026-12-02T16:45:55.072+0100"
+      ],
+      "decoder": "PyAV 19.0.2",
+      "fps": 15,
+      "capture_clock": "time.time_ns recorded in pixels",
+      "hls_clock": "FFmpeg program_date_time",
+      "decoded_frame_stamps": 60,
+      "origin_requests": {
+        "/video.m3u8": 7,
+        "/init.mp4": 1,
+        "/clock-000.m4s": 1,
+        "/clock-001.m4s": 1,
+        "/clock-002.m4s": 1,
+        "/clock-003.m4s": 1
+      }
+    },
+    {
+      "playlist_open_at_start": true,
+      "playlist_loads": 7,
+      "segments": [
+        {
+          "sequence": 0,
+          "program_date_time": "2026-12-02T15:45:57.405000Z",
+          "first_capture_utc_us": 1796226357404735,
+          "first_pts": 0,
+          "time_base": "1/15360",
+          "frames": 15,
+          "first_tag_minus_capture_us": 265,
+          "mapped_frame_minus_capture_us_min": -5435,
+          "mapped_frame_minus_capture_us_max": 265
+        },
+        {
+          "sequence": 1,
+          "program_date_time": "2026-12-02T15:45:58.405000Z",
+          "first_capture_utc_us": 1796226358409740,
+          "first_pts": 15360,
+          "time_base": "1/15360",
+          "frames": 15,
+          "first_tag_minus_capture_us": -4740,
+          "mapped_frame_minus_capture_us_min": -4767,
+          "mapped_frame_minus_capture_us_max": -2538
+        },
+        {
+          "sequence": 2,
+          "program_date_time": "2026-12-02T15:45:59.405000Z",
+          "first_capture_utc_us": 1796226359406543,
+          "first_pts": 30720,
+          "time_base": "1/15360",
+          "frames": 15,
+          "first_tag_minus_capture_us": -1543,
+          "mapped_frame_minus_capture_us_min": -6104,
+          "mapped_frame_minus_capture_us_max": -118
+        },
+        {
+          "sequence": 3,
+          "program_date_time": "2026-12-02T15:46:00.405000Z",
+          "first_capture_utc_us": 1796226360405222,
+          "first_pts": 46080,
+          "time_base": "1/15360",
+          "frames": 15,
+          "first_tag_minus_capture_us": -222,
+          "mapped_frame_minus_capture_us_min": -6385,
+          "mapped_frame_minus_capture_us_max": -222
+        }
+      ],
+      "acquisition_seconds": 3.106396917020902,
+      "raw_program_date_times": [
+        "2026-12-02T16:45:57.405+0100",
+        "2026-12-02T16:45:58.405+0100",
+        "2026-12-02T16:45:59.405+0100",
+        "2026-12-02T16:46:00.405+0100"
+      ],
+      "decoder": "PyAV 19.0.2",
+      "fps": 15,
+      "capture_clock": "time.time_ns recorded in pixels",
+      "hls_clock": "FFmpeg program_date_time",
+      "decoded_frame_stamps": 60,
+      "origin_requests": {
+        "/video.m3u8": 7,
+        "/init.mp4": 1,
+        "/clock-000.m4s": 1,
+        "/clock-001.m4s": 1,
+        "/clock-002.m4s": 1,
+        "/clock-003.m4s": 1
+      }
+    }
+  ]
+}
