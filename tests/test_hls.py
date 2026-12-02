@@ -1,13 +1,14 @@
 """Exercise authorized segmented video, real TLS, and the same FFmpeg decoder."""
 import hashlib
 import os
-import subprocess
 import tempfile
 import unittest
 from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
+
+import av
 
 from codehunter.acquisition import HTTPSMedia
 from codehunter.core import scan, settings
@@ -49,13 +50,22 @@ def hls_origin(root, media):
 
 def create_vod(directory, *, fragmented=False, seconds=4):
     manifest = directory / "video.m3u8"
-    segment_options = ["-hls_segment_type", "fmp4"] if fragmented else []
     suffix = "m4s" if fragmented else "ts"
-    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"testsrc2=s=320x180:r=30:d={seconds}",
-                    "-c:v", "libx264", "-g", "30", "-sc_threshold", "0", "-f", "hls", "-hls_time", "1",
-                    "-hls_playlist_type", "vod", *segment_options,
-                    "-hls_segment_filename", str(directory / f"clip-%02d.{suffix}"), str(manifest)],
-                   check=True, capture_output=True)
+    options = {"hls_time": "1", "hls_playlist_type": "vod", "hls_segment_type": "fmp4" if fragmented else "mpegts",
+               "hls_segment_filename": str(directory / f"clip-%02d.{suffix}")}
+    with av.open(str(manifest), "w", format="hls", options=options) as output:
+        stream = output.add_stream("libx264", rate=30, options={"sc_threshold": "0"})
+        stream.width, stream.height, stream.pix_fmt = 320, 180, "yuv420p"
+        stream.codec_context.gop_size = 30
+        stream.codec_context.max_b_frames = 2
+        for index in range(seconds * 30):
+            frame = av.VideoFrame(320, 180, "yuv420p")
+            for plane, value in zip(frame.planes, ((index * 3) % 192 + 16, 110, 150), strict=True):
+                plane.update(bytes([value]) * plane.buffer_size)
+            for packet in stream.encode(frame):
+                output.mux(packet)
+        for packet in stream.encode():
+            output.mux(packet)
     paths = [manifest, *sorted(directory.glob(f"clip-*.{suffix}"))]
     if fragmented:
         paths.insert(1, directory / "init.mp4")
