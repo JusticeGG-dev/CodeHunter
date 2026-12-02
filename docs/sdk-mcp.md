@@ -41,3 +41,17 @@ python -m codehunter.mcp --origin http://127.0.0.1:8879
 Configura un cliente MCP compatible con stdio para ejecutar ese comando con su Python y el servidor de Workspace ya iniciado. MCP expone `list_jobs`, `get_job`, `get_job_events`, `get_results` y `get_evidence`. Las listas de trabajos y detecciones usan `limit` y `offset`, y devuelven el total. `get_job_events` usa el cursor `after`. La evidencia es el PNG original de hasta 8 MiB. Usa el SDK Python para crear trabajos o importar fuentes y para recuperar PNG más grandes. [SDK oficial de MCP](https://github.com/modelcontextprotocol/python-sdk)
 
 Para monitores inscritos con `--monitor`, el SDK ofrece `list_live_sources()` y `list_live_events(source_id, after=cursor)`. Sus equivalentes MCP son `list_live_sources` y `get_live_events`. Conserva el `next_after` recibido para la siguiente consulta. Los dos leen eventos del registro local sin iniciar adquisición. [Configuración de Directos](hls.md)
+
+### Gestión optativa de análisis por MCP
+
+MCP expone herramientas de consulta por defecto. Para conceder acceso adicional, quien ejecuta CodeHunter puede preparar un JSON local con hasta 16 alias y sus URLs directas HTTPS autorizadas. Cada alias identifica una fuente exacta y la lista de MCP devuelve los alias. Elige un archivo de configuración acorde con los permisos de la máquina y conserva allí cualquier URL firmada.
+
+```json
+{"grabacion-propia":"https://example.invalid/media.m3u8"}
+```
+
+```sh
+python -m codehunter.mcp --origin http://127.0.0.1:8879 --allowed-sources fuentes.json --max-submissions 4
+```
+
+`submit_analysis` exige un alias y `authorized: true` en cada llamada. Crea un trabajo en streaming y acepta `vision`, `paddle` o `hybrid` como motor. Usa `get_job_events` para seguirlo y `get_results` para recuperar las detecciones. El límite cuenta los intentos de envío en la sesión, incluidos los casos en que se pierde la respuesta de Workspace. Con `--allow-cancel`, `cancel_analysis` se limita a trabajos creados por la misma sesión y exige su propia confirmación. Las anotaciones MCP identifican qué herramientas consultan, crean o cancelan trabajos.
