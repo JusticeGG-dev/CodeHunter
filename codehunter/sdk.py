@@ -67,6 +67,12 @@ class Client:
     def get_results(self, job_id):
         return self._request("GET", self._job_path(job_id) + "/results")
 
+    def list_events(self, job_id, *, after=0):
+        """Replay persisted job state transitions after the last received cursor."""
+        if type(after) is not int or not 0 <= after < 10**14:
+            raise ValueError("El cursor de eventos debe ser un entero no negativo.")
+        return self._request("GET", self._job_path(job_id) + f"/events?after={after}")
+
     def get_evidence(self, job_id, image):
         if not isinstance(image, str) or not re.fullmatch(r"[0-9]+\.png", image):
             raise ValueError("Usa el nombre PNG que figura en el resultado del trabajo.")

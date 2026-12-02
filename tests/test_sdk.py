@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import threading
@@ -70,3 +71,37 @@ class TestWorkspaceSDK(unittest.TestCase):
                     result = client.get_results(job)
             self.assertEqual(result["metrics"]["retained_source_bytes"], 0)
             self.assertFalse((root / "jobs" / job / "source").exists())
+
+    def test_event_cursor_replays_persisted_transitions_after_restart(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            with workspace(root) as origin:
+                client = Client(origin)
+                job = client.upload(VIDEO)
+                self.assertEqual(list(client.watch(job, interval=0.1, deadline_seconds=12))[-1]["state"], "done")
+                history = client.list_events(job)
+                self.assertEqual([row["state"] for row in history["events"]], ["importing", "queued", "analyzing", "done"])
+                self.assertEqual([row["event_id"] for row in history["events"]], [1, 2, 3, 4])
+            legacy = "7" * 32
+            folder = root / "jobs" / legacy
+            folder.mkdir()
+            (folder / "job.json").write_text(json.dumps({"id": legacy, "state": "done", "created": 0}))
+            interrupted = "8" * 32
+            folder = root / "jobs" / interrupted
+            folder.mkdir()
+            importing = {"event_id": 1, "state": "importing", "time": 1}
+            (folder / "job.json").write_text(json.dumps({"id": interrupted, "state": "importing",
+                                                        "created": 1, "state_events": [importing]}))
+            (folder / "source.part").write_bytes(b"incomplete")
+            with workspace(root) as origin:
+                client = Client(origin)
+                self.assertEqual(client.list_events(job), history)
+                self.assertEqual(client.list_events(job, after=2)["events"], history["events"][2:])
+                self.assertEqual(client.list_events(job, after=4)["events"], [])
+                self.assertEqual(client.list_events(legacy), {"events": [], "next_after": 0, "current_state": "done"})
+                recovered = client.list_events(interrupted)
+                self.assertEqual(recovered["events"][0], importing)
+                self.assertEqual(recovered["events"][1]["state"], "failed")
+                self.assertEqual(recovered["next_after"], 2)
+                self.assertEqual(client.get_job(interrupted)["failure_phase"], "importing")
+                self.assertFalse((folder / "source.part").exists())

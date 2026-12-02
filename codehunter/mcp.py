@@ -28,6 +28,11 @@ def build_server(client):
         return client.get_job(job_id)
 
     @server.tool(annotations=readonly, structured_output=True)
+    def get_job_events(job_id: str, after: int = 0) -> dict[str, Any]:
+        """Replay persisted Workspace state transitions after a known cursor."""
+        return client.list_events(job_id, after=after)
+
+    @server.tool(annotations=readonly, structured_output=True)
     def get_results(job_id: str, limit: int = 30, offset: int = 0) -> dict[str, Any]:
         """Read a page of original OCR detections and summary counts."""
         result = client.get_results(job_id)
