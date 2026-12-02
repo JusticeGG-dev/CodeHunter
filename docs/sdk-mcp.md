@@ -42,6 +42,10 @@ Configura un cliente MCP compatible con stdio para ejecutar ese comando con su P
 
 Para monitores inscritos con `--monitor`, el SDK ofrece `list_live_sources()` y `list_live_events(source_id, after=cursor)`. Sus equivalentes MCP son `list_live_sources` y `get_live_events`. Conserva el `next_after` recibido para la siguiente consulta. Los dos leen eventos del registro local sin iniciar adquisición. [Configuración de Directos](hls.md)
 
+La lectura de directos entrega 32 eventos por defecto y admite `limit` de 1 a 64. `wait_ms` permite esperar hasta 10.000 ms por el siguiente lote confirmado y devuelve `closed` cuando indicas una espera. Si el primer evento disponible es posterior a `after + 1`, la respuesta incluye `history_gap`. Hasta ocho consultas locales pueden esperar simultáneamente. Una consulta adicional recibe HTTP 429 y puede repetirse. Esta entrega local mide la espera desde que el monitor guarda el lote. El tiempo de adquisición y análisis del medio se mide aparte.
+
+En un control loopback de seis lotes, la espera entre confirmación de SQLite y recepción del SDK tuvo una mediana de 95,4 ms y un máximo de 103,5 ms. Incluye la consulta local del servidor y la respuesta HTTP. [Datos del control](mediciones/wave-6-eventos-locales.json)
+
 ### Gestión optativa de análisis por MCP
 
 MCP expone herramientas de consulta por defecto. Para conceder acceso adicional, quien ejecuta CodeHunter puede preparar un JSON local con hasta 16 alias y sus URLs directas HTTPS autorizadas. Cada alias identifica una fuente exacta y la lista de MCP devuelve los alias. Elige un archivo de configuración acorde con los permisos de la máquina y conserva allí cualquier URL firmada.

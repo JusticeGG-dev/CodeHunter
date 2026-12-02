@@ -90,3 +90,7 @@ h2 { margin: 0; overflow-wrap: anywhere; }
 img, video { display: block; max-width: 100%; max-height: 42vh; margin-bottom: .75rem; }
 #review-form { margin-top: .8rem; }
 [hidden] { display: none !important; }
+.live-observations {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}

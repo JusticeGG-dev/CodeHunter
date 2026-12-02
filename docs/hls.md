@@ -46,3 +46,5 @@ python -m codehunter.web --monitor camara=./monitor.sqlite3
 ```
 
 Configura un identificador local por registro y abre **Directos**. Workspace lee la base del monitor y muestra el último lote y el próximo segmento registrado. El proceso de adquisición se inicia con `codehunter.hls_monitor`. Una fila con lotes registrados indica la última observación guardada. Puedes repetir eventos desde la API local, el SDK Python o MCP. [SDK y MCP](sdk-mcp.md)
+
+Cuando el monitor usa `--multitrack`, la fila muestra las pistas y los subtítulos guardados en el último lote. Los clientes locales pueden esperar nuevos lotes por cursor mediante `wait_ms`. [Entrega de eventos](sdk-mcp.md)

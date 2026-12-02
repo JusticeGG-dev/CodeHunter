@@ -109,9 +109,9 @@ def build_server(client, access=None):
         return {"items": client.list_live_sources()}
 
     @server.tool(annotations=readonly, structured_output=True)
-    def get_live_events(source_id: str, after: int = 0) -> dict[str, Any]:
-        """Replay retained acquisition batches from a configured local HLS monitor."""
-        return client.list_live_events(source_id, after=after)
+    def get_live_events(source_id: str, after: int = 0, limit: int = 32, wait_ms: int = 0) -> dict[str, Any]:
+        """Replay retained batches or wait up to ten seconds for new events from a local monitor."""
+        return client.list_live_events(source_id, after=after, limit=limit, wait_ms=wait_ms)
 
     @server.tool(annotations=readonly, structured_output=True)
     def get_results(job_id: str, limit: int = 30, offset: int = 0) -> dict[str, Any]:

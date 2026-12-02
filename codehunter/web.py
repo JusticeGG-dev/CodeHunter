@@ -26,7 +26,7 @@ from .core import default_registry, scan, settings
 from .decoding import FORMATS, DecodeError
 from .evidence_lock import lock_workspace
 from .hls import HLSError, HLSVideo, is_hls
-from .hls_monitor import list_events as monitor_events, monitor_summary
+from .hls_monitor import event_window, monitor_summary
 from .results import group_detections, read_json, write_json
 from .search import tokens
 from .speech import VoskCPU, WhisperCPP
@@ -341,6 +341,7 @@ class Jobs:
 
 
 class Handler(BaseHTTPRequestHandler):
+    live_wait_slots = threading.BoundedSemaphore(8)
     def access(self, mutation=False):
         origin = self.server.origin
         if (self.headers.get("Host") != origin.removeprefix("http://")
@@ -512,15 +513,39 @@ class Handler(BaseHTTPRequestHandler):
         match = re.fullmatch(r"/live/([A-Za-z0-9][A-Za-z0-9_-]{0,39})/events", route)
         if match is None or match[1] not in monitors:
             raise FileNotFoundError
-        after = event_cursor(query)
-        try:
-            events = monitor_events(monitors[match[1]], after=after)
-        except FileNotFoundError:
-            events = []
-        except (sqlite3.Error, ValueError):
-            self.json({"error": "El registro local del directo no está disponible."}, 503)
+        values = parse_qs(query, keep_blank_values=True)
+        after = event_number(values, "after", 0, 0, 10**14 - 1)
+        limit = event_number(values, "limit", 32, 1, 64)
+        wait_ms = event_number(values, "wait_ms", 0, 0, 10_000)
+        if wait_ms and not self.live_wait_slots.acquire(blocking=False):
+            self.json({"error": "Hay demasiadas consultas de eventos en espera."}, 429)
             return
-        self.json({"events": events, "next_after": events[-1]["event_id"] if events else after})
+        try:
+            self.read_live_window(monitors[match[1]], after, limit, wait_ms)
+        finally:
+            if wait_ms:
+                self.live_wait_slots.release()
+
+    def read_live_window(self, path, after, limit, wait_ms):
+        deadline = time.monotonic() + wait_ms / 1000
+        while True:
+            try:
+                events, closed = event_window(path, after=after, limit=limit)
+            except FileNotFoundError:
+                events, closed = [], False
+            except (sqlite3.Error, ValueError):
+                self.json({"error": "El registro local del directo no está disponible."}, 503)
+                return
+            remaining = deadline - time.monotonic()
+            if events or closed or remaining <= 0:
+                payload = {"events": events, "next_after": events[-1]["event_id"] if events else after}
+                if events and events[0]["event_id"] > after + 1:
+                    payload["history_gap"] = True
+                if wait_ms:
+                    payload["closed"] = closed
+                self.json(payload)
+                return
+            time.sleep(min(0.1, remaining))
 
     def body_size(self, maximum):
         value = self.headers.get("Content-Length", "")
@@ -633,10 +658,14 @@ def csv_cell(value):
 
 
 def event_cursor(query):
-    cursor, *repeated = parse_qs(query, keep_blank_values=True).get("after", ("0",))
-    if repeated or not re.fullmatch(r"[0-9]{1,14}", cursor):
-        raise ValueError("El cursor de eventos debe ser un entero no negativo.")
-    return int(cursor)
+    return event_number(parse_qs(query, keep_blank_values=True), "after", 0, 0, 10**14 - 1)
+
+
+def event_number(values, key, default, low, high):
+    raw, *repeated = values.get(key, (str(default),))
+    if repeated or not re.fullmatch(r"[0-9]{1,14}", raw) or not low <= int(raw) <= high:
+        raise ValueError(f"El parámetro {key} debe estar entre {low} y {high}.")
+    return int(raw)
 
 
 def main():
