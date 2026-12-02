@@ -33,6 +33,10 @@ En el control de dos procesos separados y cuatro segmentos locales, el primer lo
 
 Los eventos conservan `EXT-X-PROGRAM-DATE-TIME` explícito del primer y último segmento de un lote cuando la lista lo proporciona con zona horaria. El monitor normaliza la fecha a UTC e indica fechas inválidas, retrocesos y cambios de una etiqueta ya anunciada. El PTS del decodificador sigue almacenado por separado. Estas etiquetas identifican segmentos. Correlacionar un mensaje de chat con un fotograma requiere validar cómo el origen establece la relación entre ambos relojes. [Especificación HLS](https://www.rfc-editor.org/rfc/rfc8216#section-4.3.2.6)
 
+El modo optativo `--multitrack` del monitor decodifica vídeo, audio y subtítulos de texto integrados del mismo fMP4. Usa una descarga por segmento y conserva los PTS nativos, los límites observados de cada pista y los subtítulos con sus pistas de vídeo y audio temporalmente solapadas. El archivo SQLite incluye los textos de los subtítulos seleccionados y el cursor por pista. La fuente original se procesa en memoria. El modo admite hasta 16 segmentos por lote, 16 pistas y 128 subtítulos con hasta 16 KiB de texto total. Si el origen excede un límite o retrocede una pista, el monitor conserva el último cursor confirmado y se detiene. Usa un registro nuevo para cambiar entre vídeo y multipista.
+
+Las `clock_candidates` comparan el menor PTS observado en cada segmento con la fecha UTC declarada. `delta_residual_us` mide la diferencia entre el intervalo declarado de dos etiquetas y el intervalo entre sus PTS candidatos. El campo describe la coherencia del origen. Aún requiere comparar con un reloj independiente antes de sincronizar chat o notificaciones por fotograma. La lectura multipista cubre las pistas integradas en la misma lista fMP4. Las rendiciones separadas y el reconocimiento de voz en directo quedan fuera de este control.
+
 ## Directos en Workspace
 
 ```sh

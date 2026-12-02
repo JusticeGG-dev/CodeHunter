@@ -78,28 +78,33 @@ def extract_subtitles(source, *, stream_index=None, checkpoint=lambda: None):
         origin = Fraction(container.start_time, av.time_base) if container.start_time is not None else None
         for packet in container.demux(*streams):
             checkpoint()
-            if not packet.size:
-                continue
-            decoded = packet.stream.decode2(packet)
-            if decoded is None:
-                continue
-            values = [ASS_OVERRIDES.sub("", rect.dialogue.decode("utf-8", errors="replace")).strip()
-                      for rect in decoded.rects if isinstance(rect, AssSubtitle) and rect.dialogue]
-            text = "\n".join(filter(None, values))
-            if not text:
-                continue
-            base = packet.time_base
-            yield SubtitleObservation(
-                stream_index=packet.stream.index,
-                language=packet.stream.metadata.get("language"),
-                text=text,
-                pts=packet.pts,
-                time_base=Fraction(base.numerator, base.denominator) if base else None,
-                duration=packet.duration if (packet.duration or 0) > 0 else None,
-                timeline_origin=origin,
-                display_start_ms=decoded.start_display_time,
-                display_end_ms=decoded.end_display_time if decoded.end_display_time > decoded.start_display_time else None,
-            )
+            if observation := decode_subtitle_packet(packet, origin):
+                yield observation
+
+
+def decode_subtitle_packet(packet, origin):
+    if not packet.size:
+        return None
+    decoded = packet.stream.decode2(packet)
+    if decoded is None:
+        return None
+    values = [ASS_OVERRIDES.sub("", rect.dialogue.decode("utf-8", errors="replace")).strip()
+              for rect in decoded.rects if isinstance(rect, AssSubtitle) and rect.dialogue]
+    text = "\n".join(filter(None, values))
+    if not text:
+        return None
+    base = packet.time_base
+    return SubtitleObservation(
+        stream_index=packet.stream.index,
+        language=packet.stream.metadata.get("language"),
+        text=text,
+        pts=packet.pts,
+        time_base=Fraction(base) if base else None,
+        duration=packet.duration if (packet.duration or 0) > 0 else None,
+        timeline_origin=origin,
+        display_start_ms=decoded.start_display_time,
+        display_end_ms=decoded.end_display_time if decoded.end_display_time > decoded.start_display_time else None,
+    )
 
 
 def subtitle_results(source, *, stream_index=None, profile=None):

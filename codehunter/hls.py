@@ -240,8 +240,7 @@ class HLSVideo:
             if self.offset == len(self.buffer):
                 self.buffer = b""
                 self.offset = 0
-                self.buffer = self.next_part()
-                self.bytes_read += len(self.buffer)
+                self.buffer = self.take_part()
             end = len(self.buffer) if size < 0 else min(self.offset + size, len(self.buffer))
             chunk = bytes(self.buffer[self.offset:end])
             self.offset = end
@@ -251,6 +250,12 @@ class HLSVideo:
             # this error before committing evidence and reports it once.
             self.failure = error
             return b""
+
+    def take_part(self):
+        self.checkpoint()
+        part = self.next_part()
+        self.bytes_read += len(part)
+        return part
 
     def next_part(self):
         if self.initialization and not self.initialized:
