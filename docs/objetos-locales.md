@@ -22,3 +22,11 @@ python -m tests.benchmark_visual ./object_detection_yolox_2022nov.onnx ./astrona
 ```
 
 El registro conserva los hashes de los pesos, caudal, tiempo CPU y rectángulos por recorrido. El caudal incluye decodificación, inferencia y PNG. El control funciona por CLI y Python, fuera de Workspace. Las referencias visuales y su combinación con texto requieren una evaluación de recuperación con más vídeos anotados. [Mediciones](mediciones/wave-5-objetos.json)
+
+## Referencia de imagen experimental
+
+```sh
+python -m codehunter.visual video.mp4 ./coincidencias --reference referencia.png --frames 300
+```
+
+Este control opcional puntúa el parecido de fotogramas completos mediante una representación pequeña de color y bordes, con un umbral de similitud inicial de 0,90. Usa la orientación EXIF de la referencia. Los resultados conservan el PTS y el PNG original del fotograma. La caja de una referencia representa todo el fotograma y su puntuación indica similitud, mientras la caja de YOLOX ubica un objeto. En un control simple coincidieron la referencia exacta y una versión redimensionada con brillo modificado. Aún requiere evaluar cambios de encuadre, escenas parecidas y falsos positivos antes de incorporarlo a Workspace.
