@@ -32,6 +32,13 @@ Ejecuta este control en macOS con Vision y FFmpeg y una carpeta de salida nueva.
 
 ## Cobertura de los motores con texto denso
 
+En seis fotogramas centrales de la muestra densa de 1080p60, PaddleOCR reconoció los 72 rótulos esperados tanto con lotes de una imagen como de dos. Las dos ejecuciones usaron los mismos PTS y hashes RGB, y devolvieron los mismos textos y puntuaciones. El caudal de inferencia fue de 0,452 y 0,453 FPS. La latencia hasta el primer lote pasó de 2,35 a 4,45 s y el pico de RAM de 1.424,7 a 1.546,8 MiB. La prueba usa los modelos móviles, dos hilos CPU y una ejecución por tamaño de lote. El resultado conserva la configuración estable. [Datos por fotograma](mediciones/wave-2-paddle-lotes-densos.json)
+
+```sh
+python -m tests.benchmark_dense_sample_batches ./dense-fixture --batch 1
+python -m tests.benchmark_dense_sample_batches ./dense-fixture --batch 2
+```
+
 En los mismos 18 fotogramas, Vision en modo rápido reconoció 32 de 72 apariciones y PaddleOCR reconoció 72. La reconstrucción del análisis exhaustivo anterior con Vision preciso también reconoció las 72. Vision rápido produjo 48 lecturas adicionales en esta muestra. El reconocimiento aislado alcanzó 31,13 FPS en modo rápido y 0,21 FPS con los modelos móviles de PaddleOCR en CPU bajo carga de escritorio. Los tiempos se midieron en serie y excluyen decodificación, conversión RGB y escritura de evidencias. La configuración predeterminada sigue usando el modo preciso. [Mediciones y PTS de la muestra](mediciones/wave-2-motores-texto-denso.json)
 
 ```sh
