@@ -117,6 +117,10 @@ def run_monitor(url, path, *, batch_segments, idle_limit, batches=None, on_event
                 if (previous["initialization_sha256"] != result["initialization_sha256"] or
                         first["pts"] * Fraction(first["time_base"]) <= last["pts"] * Fraction(last["time_base"])):
                     raise HLSError("hls_resume_timestamps", "La fuente cambió de inicialización o repitió marcas previas.")
+                previous_date = previous.get("program_date_time", {}).get("last_segment_utc")
+                current_date = result["program_date_time"]["first_segment_utc"]
+                result["program_date_time"]["increases_from_previous_batch"] = (
+                    previous_date < current_date if previous_date and current_date else None)
             cursor += result["segments"]
             event = {**result, "next_sequence": cursor, "reconnects": reconnects, "time": time.time(),
                      "ready_wall_seconds_with_recovery": time.monotonic() - batch_started}

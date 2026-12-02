@@ -10,12 +10,14 @@ from codehunter.hls_monitor import list_events, run_monitor
 from tests.test_hls import SegmentOrigin, create_vod, hashes, hls_origin
 
 
-def snapshot(start, clips, *, closed=False, independent=False):
+def snapshot(start, clips, *, closed=False, independent=False, dates=None):
     lines = ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:1",
              f"#EXT-X-MEDIA-SEQUENCE:{start}", '#EXT-X-MAP:URI="init.mp4"']
     if independent:
         lines.append("#EXT-X-INDEPENDENT-SEGMENTS")
     for clip in clips:
+        if dates and clip in dates:
+            lines.append(f"#EXT-X-PROGRAM-DATE-TIME:{dates[clip]}")
         lines.extend(("#EXTINF:1.0,", f"clip-{clip:02d}.m4s"))
     if closed:
         lines.append("#EXT-X-ENDLIST")
@@ -103,6 +105,8 @@ class TestHLSLive(unittest.TestCase):
             self.assertEqual((result["decoded_frames"], result["segments"], result["playlist_retries"]), (120, 4, 1))
             self.assertGreater(result["first_frame_seconds"], 0)
             self.assertLess(result["first"]["pts"], result["last"]["pts"])
+            self.assertEqual(result["program_date_time"]["tagged_segments"], 0)
+            self.assertIsNone(result["program_date_time"]["first_segment_utc"])
 
     def test_monitor_reopens_and_recovers_without_duplicate_segments_or_events(self):
         with tempfile.TemporaryDirectory() as name:
@@ -112,8 +116,9 @@ class TestHLSLive(unittest.TestCase):
             reference = root / "reference.mp4"
             reference.write_bytes(b"".join(data for path, data in media.items() if not path.endswith(".m3u8")))
             timestamps = hashes(reference)
-            versions = [snapshot(100, (0, 1), independent=True), None,
-                        snapshot(101, (1, 2, 3), closed=True, independent=True)]
+            dates = {index: f"2026-01-01T04:30:0{index}.123-05:00" for index in range(4)}
+            versions = [snapshot(100, (0, 1), independent=True, dates=dates), None,
+                        snapshot(101, (1, 2, 3), closed=True, independent=True, dates=dates)]
             published = []
 
             def receive(event):
@@ -136,6 +141,27 @@ class TestHLSLive(unittest.TestCase):
             self.assertEqual(stable[1]["reconnects"], 1)
             self.assertTrue(stable[1]["closed"])
             self.assertTrue(all(event["persist_to_notification_seconds"] >= 0 for event in published))
+            self.assertEqual(stable[0]["program_date_time"], {"first_segment_utc": "2026-01-01T09:30:00.123000Z",
+                                                             "last_segment_utc": "2026-01-01T09:30:01.123000Z",
+                                                             "tagged_segments": 2, "invalid_tags": 0,
+                                                             "strictly_increasing": True, "changed_in_playlist": False})
+            self.assertTrue(stable[1]["program_date_time"]["increases_from_previous_batch"])
+
+    def test_programme_dates_do_not_substitute_for_original_media_time(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            media = create_vod(root, fragmented=True, seconds=3)
+            initial = {0: "2026-01-01T09:30:01Z", 1: "2026-01-01T09:30:00Z"}
+            changed = {1: "2026-01-01T09:30:00.5Z", 2: "2026-01-01T09:30:02+00:60"}
+            versions = [snapshot(100, (0, 1), dates=initial), snapshot(101, (1, 2), closed=True, dates=changed)]
+            with rolling_origin(root, media, versions) as (_, url):
+                result = probe(url, max_segments=4, idle_limit=4)
+            self.assertEqual(result["decoded_frames"], 90)
+            self.assertGreater(result["last"]["pts"], result["first"]["pts"])
+            self.assertEqual(result["program_date_time"], {"first_segment_utc": "2026-01-01T09:30:01.000000Z",
+                                                           "last_segment_utc": None, "tagged_segments": 2,
+                                                           "invalid_tags": 1, "strictly_increasing": False,
+                                                           "changed_in_playlist": True})
 
     def test_monitor_fails_if_saved_segment_leaves_the_playlist(self):
         with tempfile.TemporaryDirectory() as name:
