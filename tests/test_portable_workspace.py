@@ -76,8 +76,9 @@ def browser_workspace(origin, video, result, hashes):
         page.get_by_role("button", name=video.name).click()
         expect(page.locator("#workspace-title")).to_have_text(video.name)
         marker = page.locator(f'#timeline button[data-appearance="{last["id"]}"]')
-        marker.focus()
-        page.keyboard.press("Enter")
+        expect(marker).to_be_visible()
+        marker.press("Enter")
+        expect(marker).to_be_focused()
         expect(marker).to_have_attribute("aria-current", "true")
         expect(page.locator("#preview-title")).to_have_text(last["text"])
         page.wait_for_function("""time => {
