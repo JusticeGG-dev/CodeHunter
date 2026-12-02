@@ -12,12 +12,12 @@ from .live_tracks import MAX_MULTITRACK_SEGMENTS, read_live_tracks
 
 class LiveHLSVideo(HLSVideo):
     def __init__(self, manifest, headers, checkpoint, *, max_segments, idle_limit, cursor=None, resumable=False,
-                 media_origins=()):
+                 media_origins=(), webvtt=False):
         if not 1 <= max_segments <= 600 or not 1 <= idle_limit <= 120:
             raise ValueError("El control admite de 1 a 600 segmentos y entre 1 y 120 segundos sin datos.")
         self.url = manifest.response.geturl()
         self.media_origins = frozenset(media_origins)
-        super().__init__(manifest, headers, checkpoint, allow_live=True, media_origins=self.media_origins)
+        super().__init__(manifest, headers, checkpoint, allow_live=True, media_origins=self.media_origins, webvtt=webvtt)
         self.resumable = resumable
         self.initialization_digest = None
         self.initialization_seconds = self.segment_seconds = 0.0
@@ -72,7 +72,8 @@ class LiveHLSVideo(HLSVideo):
         end = min(snapshot.end_sequence, previous.end_sequence)
         for sequence in range(start, end):
             old_index, new_index = sequence - previous.sequence, sequence - snapshot.sequence
-            if snapshot.part(new_index) != previous.part(old_index):
+            if (snapshot.part(new_index) != previous.part(old_index) or
+                    snapshot.segment_durations[new_index] != previous.segment_durations[old_index]):
                 raise HLSError("hls_live_update", "El directo cambió una referencia ya anunciada.")
             old_date, new_date = previous.program_date_times[old_index], snapshot.program_date_times[new_index]
             if old_date is not None and new_date is not None and old_date != new_date:
