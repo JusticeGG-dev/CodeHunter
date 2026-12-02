@@ -149,6 +149,12 @@ class TestRenditionMonitor(unittest.TestCase):
                     run_monitor(url, state, batches=1, **options)
                 self.assertEqual(cursors(state), initial)
                 self.assertEqual(len(list_events(state)), 1)
+                files["/sub/list.m3u8"] = original.replace(b"MEDIA-SEQUENCE:3", b"MEDIA-SEQUENCE:5")
+                with self.assertRaises(HLSError) as gap:
+                    run_monitor(url, state, batches=1, **options)
+                self.assertEqual(gap.exception.code, "hls_live_gap")
+                self.assertEqual(cursors(state), initial)
+                self.assertEqual(len(list_events(state)), 1)
                 files["/sub/list.m3u8"] = original
                 next_wall = (wall + timedelta(seconds=1)).isoformat()
                 video = files["/video/video.m3u8"]
