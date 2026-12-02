@@ -1,0 +1,74 @@
+{
+  "segment_requests": [
+    1,
+    1,
+    1,
+    1
+  ],
+  "events": [
+    {
+      "event_id": 1,
+      "decoded_frames": 60,
+      "first": {
+        "pts": 1014,
+        "time_base": "1/15360"
+      },
+      "last": {
+        "pts": 31222,
+        "time_base": "1/15360"
+      },
+      "first_frame_seconds": 0.021831040969118476,
+      "start_sequence": 100,
+      "segments": 2,
+      "closed": false,
+      "initialization_sha256": "80d232fd5b84557c0e624a15df6f99ec3db40dfd3ec15bc32411e43eca706141",
+      "initialization_seconds": 0.0020849998109042645,
+      "segment_acquisition_seconds": 0.0038117081858217716,
+      "playlist_seconds": 0.009860582882538438,
+      "poll_wait_seconds": 0.0,
+      "batch_wall_seconds": 0.02550979098305106,
+      "decode_and_overhead_seconds": 0.009752500103786588,
+      "playlist_loads": 1,
+      "playlist_retries": 0,
+      "segment_retries": 0,
+      "media_bytes": 6027,
+      "next_sequence": 102,
+      "reconnects": 0,
+      "time": 1796173726.4914792,
+      "ready_wall_seconds_with_recovery": 0.02551637520082295,
+      "persist_to_notification_seconds": 0.0004100839141756296
+    },
+    {
+      "event_id": 2,
+      "decoded_frames": 60,
+      "first": {
+        "pts": 31734,
+        "time_base": "1/15360"
+      },
+      "last": {
+        "pts": 61942,
+        "time_base": "1/15360"
+      },
+      "first_frame_seconds": 0.016710750060155988,
+      "start_sequence": 102,
+      "segments": 2,
+      "closed": true,
+      "initialization_sha256": "80d232fd5b84557c0e624a15df6f99ec3db40dfd3ec15bc32411e43eca706141",
+      "initialization_seconds": 0.0033585422206670046,
+      "segment_acquisition_seconds": 0.008933584205806255,
+      "playlist_seconds": 0.003397375112399459,
+      "poll_wait_seconds": 0.0,
+      "batch_wall_seconds": 0.024237167090177536,
+      "decode_and_overhead_seconds": 0.008547665551304817,
+      "playlist_loads": 1,
+      "playlist_retries": 0,
+      "segment_retries": 0,
+      "media_bytes": 5541,
+      "next_sequence": 104,
+      "reconnects": 1,
+      "time": 1796173727.181948,
+      "ready_wall_seconds_with_recovery": 0.5658904588781297,
+      "persist_to_notification_seconds": 0.0012657919432967901
+    }
+  ]
+}

@@ -6,12 +6,15 @@ from pathlib import Path
 from codehunter.acquisition import HTTPSMedia
 from codehunter.hls import HLSError
 from codehunter.hls_live import LiveHLSVideo, probe
+from codehunter.hls_monitor import list_events, run_monitor
 from tests.test_hls import SegmentOrigin, create_vod, hashes, hls_origin
 
 
-def snapshot(start, clips, *, closed=False):
+def snapshot(start, clips, *, closed=False, independent=False):
     lines = ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:1",
              f"#EXT-X-MEDIA-SEQUENCE:{start}", '#EXT-X-MAP:URI="init.mp4"']
+    if independent:
+        lines.append("#EXT-X-INDEPENDENT-SEGMENTS")
     for clip in clips:
         lines.extend(("#EXTINF:1.0,", f"clip-{clip:02d}.m4s"))
     if closed:
@@ -100,3 +103,50 @@ class TestHLSLive(unittest.TestCase):
             self.assertEqual((result["decoded_frames"], result["segments"], result["playlist_retries"]), (120, 4, 1))
             self.assertGreater(result["first_frame_seconds"], 0)
             self.assertLess(result["first"]["pts"], result["last"]["pts"])
+
+    def test_monitor_reopens_and_recovers_without_duplicate_segments_or_events(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            media = create_vod(root, fragmented=True)
+            state = root / "monitor.sqlite3"
+            reference = root / "reference.mp4"
+            reference.write_bytes(b"".join(data for path, data in media.items() if not path.endswith(".m3u8")))
+            timestamps = hashes(reference)
+            versions = [snapshot(100, (0, 1), independent=True), None,
+                        snapshot(101, (1, 2, 3), closed=True, independent=True)]
+            published = []
+
+            def receive(event):
+                self.assertEqual(list_events(state, after=event["event_id"] - 1)[0]["next_sequence"], event["next_sequence"])
+                published.append(event)
+
+            with rolling_origin(root, media, versions) as (origin, url):
+                self.assertEqual(run_monitor(url, state, batch_segments=2, idle_limit=4, batches=1, on_event=receive), 1)
+                self.assertEqual(run_monitor(url, state, batch_segments=2, idle_limit=4, on_event=receive), 1)
+                self.assertEqual(run_monitor(url, state, batch_segments=2, idle_limit=4, on_event=receive), 0)
+                self.assertEqual([origin.requests[f"/clip-{index:02}.m4s"] for index in range(4)], [1] * 4)
+            stable = list_events(state)
+            self.assertEqual([(event["event_id"], event["start_sequence"], event["next_sequence"], event["decoded_frames"])
+                              for event in stable], [(1, 100, 102, 60), (2, 102, 104, 60)])
+            self.assertEqual(list_events(state, after=1), stable[1:])
+            for event, start, end in zip(stable, (0, 60), (59, 119), strict=True):
+                for position, index in (("first", start), ("last", end)):
+                    pts, time_base, _ = timestamps[index]
+                    self.assertEqual(event[position], {"pts": pts, "time_base": str(time_base)})
+            self.assertEqual(stable[1]["reconnects"], 1)
+            self.assertTrue(stable[1]["closed"])
+            self.assertTrue(all(event["persist_to_notification_seconds"] >= 0 for event in published))
+
+    def test_monitor_fails_if_saved_segment_leaves_the_playlist(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            media = create_vod(root, fragmented=True)
+            state = root / "monitor.sqlite3"
+            versions = [snapshot(100, (0,), independent=True), snapshot(102, (2, 3), closed=True, independent=True)]
+            with rolling_origin(root, media, versions) as (origin, url):
+                self.assertEqual(run_monitor(url, state, batch_segments=1, idle_limit=4, batches=1), 1)
+                with self.assertRaises(HLSError) as error:
+                    run_monitor(url, state, batch_segments=1, idle_limit=4, batches=1)
+                self.assertEqual(error.exception.code, "hls_live_gap")
+                self.assertEqual(origin.requests["/clip-02.m4s"], 0)
+            self.assertEqual([event["next_sequence"] for event in list_events(state)], [101])

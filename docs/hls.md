@@ -16,4 +16,17 @@ python -m codehunter.hls_live 'https://fuente-autorizada.example/media.m3u8' --a
 
 Este control abre una lista multimedia del mismo origen, empieza por su primer segmento disponible y consulta nuevas versiones según el ritmo de la lista. Deduplica por secuencia, reintenta consultas transitorias y termina si la ventana se desplaza más allá de un segmento esperado. El JSON informa fotogramas, PTS, tiempo al primer fotograma y reintentos. El control limita el número de segmentos, bytes y espera sin datos. El lector conserva los límites de formatos y cifrado descritos arriba.
 
-Las pruebas usan una fuente HTTPS propia con una lista deslizante. Este control de adquisición se ejecuta por CLI. La monitorización persistente, los eventos, los chats y la vista de directos se validan en etapas posteriores.
+Las pruebas usan una fuente HTTPS propia con una lista deslizante. El control de adquisición se ejecuta por CLI.
+
+## Monitor de adquisición recuperable
+
+```sh
+python -m codehunter.hls_monitor 'https://fuente-autorizada.example/media.m3u8' ./monitor.sqlite3 \
+  --authorized --batch-segments 3
+```
+
+El monitor optativo requiere MP4 fragmentado con `#EXT-X-INDEPENDENT-SEGMENTS`. Sigue la lista por lotes hasta el final, una cancelación o un fallo. El parámetro `--batches` permite acotar una sesión. SQLite conserva el siguiente número de secuencia y hasta 1.024 eventos de lotes verificados. El cursor inicial se fija antes de decodificar. Una interrupción del proceso puede obligar a decodificar de nuevo el lote en curso. Cada lote se notifica después de guardar su evento y su cursor en una misma transacción. `list_events(path, after=cursor)` permite recuperar los eventos retenidos. El archivo guarda una huella de la URL y exige iniciar la reanudación con la misma fuente.
+
+El monitor reintenta errores transitorios de conexión y tiempos de espera. Si la lista perdió el segmento esperado, cambió de inicialización o repitió PTS, el monitor se detiene y conserva el último cursor. Los datos de prueba distinguen el tiempo de adquisición de listas, cabecera y segmentos, la espera entre consultas, la decodificación con su sobrecarga y el tiempo para guardar y entregar el evento a un proceso local. Los eventos informan de adquisición de vídeo. La vista de directos, las observaciones multimodales, el envío remoto de notificaciones y el chat quedan pendientes de validación.
+
+En el control de dos procesos separados y cuatro segmentos locales, el primer lote quedó listo en 0,026 s y el segundo en 0,566 s tras un HTTP 503 y un reintento. Guardar y entregar cada evento local tardó 0,4 y 1,3 ms. El segundo proceso empezó en la secuencia 102. Los cuatro segmentos se solicitaron una vez y los dos lotes decodificaron 60 fotogramas cada uno. Los tiempos dependen de la fuente y el hardware. [Datos del control](mediciones/wave-6-hls-monitor.json)
