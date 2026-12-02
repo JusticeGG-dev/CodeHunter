@@ -41,7 +41,7 @@ Los eventos conservan `EXT-X-PROGRAM-DATE-TIME` explícito del primer y último 
 
 El modo optativo `--multitrack` del monitor decodifica vídeo, audio y subtítulos de texto integrados del mismo fMP4. Usa una descarga por segmento y conserva los PTS nativos, los límites observados de cada pista y los subtítulos con sus pistas de vídeo y audio temporalmente solapadas. El archivo SQLite incluye los textos de los subtítulos seleccionados y el cursor por pista. La fuente original se procesa en memoria. El modo admite hasta 16 segmentos por lote, 16 pistas y 128 subtítulos con hasta 16 KiB de texto total. Si el origen excede un límite o retrocede una pista, el monitor conserva el último cursor confirmado y se detiene. Usa un registro nuevo para cambiar entre vídeo y multipista.
 
-Las `clock_candidates` comparan el menor PTS observado en cada segmento con la fecha UTC declarada. `delta_residual_us` mide la diferencia entre el intervalo declarado de dos etiquetas y el intervalo entre sus PTS candidatos. El campo describe la coherencia del origen. Aún requiere comparar con un reloj independiente antes de sincronizar chat o notificaciones por fotograma. La lectura multipista cubre las pistas integradas en la misma lista fMP4. Las rendiciones separadas y el reconocimiento de voz en directo quedan fuera de este modo.
+Las `clock_candidates` comparan el menor PTS observado en cada segmento con la fecha UTC declarada. `delta_residual_us` mide la diferencia entre el intervalo declarado de dos etiquetas y el intervalo entre sus PTS candidatos. El campo describe la coherencia del origen. Aún requiere comparar con un reloj independiente antes de sincronizar chat o notificaciones por fotograma. La lectura multipista cubre las pistas integradas en la misma lista fMP4. El monitor admite rendiciones separadas con sus propias opciones. El modo multiplexado registra observaciones de adquisición y subtítulos de texto.
 
 ## Directos en Workspace
 
@@ -72,3 +72,20 @@ python -m tests.benchmark_hls_capture_clock
 El ensayo genera un directo propio a 15 FPS servido por HTTPS local. Inserta el reloj UTC del productor en los píxeles antes de codificar cada fotograma. FFmpeg genera sus etiquetas de programa por separado. El lector compara el UTC de cada fotograma recuperado con la hora de su segmento y el intervalo de PTS desde el primer fotograma de ese segmento. El origen abre la lista durante la captura, antes del cierre, y la actualiza al anunciar cada segmento completo.
 
 Se recuperaron las 180 marcas de los 180 fotogramas de tres ensayos, cuatro segmentos por ensayo. La diferencia entre la hora calculada y la grabada en píxeles estuvo entre −6,401 y +0,265 ms en el M5. La referencia de este control separa la hora grabada de los PTS y de las etiquetas HLS. El productor y el lector comparten el equipo y las cifras corresponden a su configuración de captura y multiplexado. Una fuente externa necesita su propia referencia de captura. [Datos del control](mediciones/wave-6-hls-reloj-captura.json) · [Generación de etiquetas de FFmpeg](https://ffmpeg.org/doxygen/trunk/hlsplaylist_8c_source.html)
+
+## Monitor de vídeo, audio y WebVTT en listas separadas
+
+```sh
+python -m codehunter.hls_monitor 'https://fuente-autorizada.example/video.m3u8' ./monitor.sqlite3 \
+  --audio-url 'https://fuente-autorizada.example/audio.m3u8' \
+  --subtitles-url 'https://fuente-autorizada.example/subtitulos.m3u8' \
+  --authorized --batch-segments 1
+```
+
+Selecciona las tres listas multimedia de la misma presentación. El vídeo y el audio requieren fMP4 con segmentos independientes. Los segmentos WebVTT llevan cabecera propia y un mapa explícito `X-TIMESTAMP-MAP`. El monitor guarda los PTS nativos de vídeo y audio, el PTS local del subtítulo y su intervalo correlacionado con el reloj de medios. El resultado conserva la época de 33 bits que se usó al cruzar el reinicio del contador MPEGTS. El reproductor de un trabajo guardado mantiene su recorrido habitual.
+
+Para una fuente en directo, la primera entrada seleccionada de cada lista debe declarar una fecha UTC válida y pertenecer a la misma línea continua. En una fuente terminada, las listas seleccionadas deben empezar en el mismo periodo de la presentación y los PTS de audio y vídeo compartir reloj. Las duraciones de las listas delimitan cuánto avanzar por pista. Los PTS nativos y el mapa WebVTT validan la alineación con una tolerancia de hasta 250 ms para diferencias de frontera. Cada lista conserva su propia secuencia y puede avanzar con una cadencia distinta. [Rendiciones y marcas WebVTT en HLS](https://www.rfc-editor.org/rfc/rfc8216#section-3.5)
+
+Cada lote actualiza en una sola transacción el evento y los tres cursores. Una interrupción previa a la confirmación vuelve a solicitar los segmentos pendientes. Tras confirmar, la misma base evita descargar de nuevo esos segmentos y conserva los subtítulos que cruzan el límite. El monitor limita cada lote a 16 segmentos de vídeo y 32 por rendición auxiliar. Una discontinuidad anunciada o un hueco fuera de la ventana detiene el modo conservando el último lote confirmado. Usa el archivo de estado original para reintentar la misma presentación continua.
+
+El control grabado de Apple usó dos ejecuciones, 360 fotogramas, 575.488 muestras de audio por canal y 12 subtítulos alineados. La prueba local usó listas con secuencias 100, 700 y 3 y duraciones diferentes. Tras detener el proceso durante la adquisición de audio, reabrió los tres cursores del lote incompleto y confirmó un único evento. No se ha medido este modo con un directo externo que ofrezca las tres rendiciones elegibles. [Muestras públicas de Apple](https://developer.apple.com/streaming/examples/)

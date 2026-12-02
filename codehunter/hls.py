@@ -40,6 +40,7 @@ class Playlist:
     program_date_times: tuple[str | None, ...]
     ranges: tuple[tuple[int, int] | None, ...]
     initialization_range: tuple[int, int] | None
+    segment_durations: tuple[Fraction, ...]
 
     @property
     def end_sequence(self):
@@ -98,6 +99,7 @@ def parse_playlist(data, url, *, allow_live=False, media_origins=()):
     segments = []
     ranges = []
     program_dates = []
+    segment_durations = []
     duration = Fraction(0)
     pending = None
     pending_range = None
@@ -184,6 +186,7 @@ def parse_playlist(data, url, *, allow_live=False, media_origins=()):
             ranges.append(parse_range(pending_range, implicit, SEGMENT_LIMIT) if pending_range is not None else None)
             segments.append(child)
             program_dates.append(program_date)
+            segment_durations.append(pending)
             duration += pending
             pending = None
             pending_range = None
@@ -193,7 +196,7 @@ def parse_playlist(data, url, *, allow_live=False, media_origins=()):
     if pending is not None or pending_range is not None or not segments or (not closed and target is None):
         raise invalid()
     return Playlist(tuple(segments), duration, origin, initialization, sequence or 0, target, closed, independent,
-                    tuple(program_dates), tuple(ranges), initialization_range)
+                    tuple(program_dates), tuple(ranges), initialization_range, tuple(segment_durations))
 
 
 def read_playlist(manifest, *, allow_live=False, media_origins=()):
@@ -247,7 +250,7 @@ def fragment_times(fragment):
 class HLSVideo:
     """Expose a sequential stream, with one part in memory."""
 
-    def __init__(self, manifest, headers, checkpoint, *, allow_live=False, media_origins=()):
+    def __init__(self, manifest, headers, checkpoint, *, allow_live=False, media_origins=(), webvtt=False):
         self.playlist = read_playlist(manifest, allow_live=allow_live, media_origins=media_origins)
         self.segments = self.playlist.segments
         self.duration = self.playlist.duration
@@ -255,7 +258,9 @@ class HLSVideo:
         self.initialization = self.playlist.initialization
         self.headers = headers
         self.checkpoint = checkpoint
-        self.format = "mov" if self.initialization else "mpegts"
+        if webvtt and self.initialization:
+            raise HLSError("hls_rendition_format", "Se requieren segmentos WebVTT con cabecera propia.")
+        self.format = "webvtt" if webvtt else "mov" if self.initialization else "mpegts"
         self.initialized = False
         self.track_times = {}
         self.representations = {}
@@ -315,7 +320,10 @@ class HLSVideo:
         if part is None:
             return b""
         url, byte_range = part
-        data = self.fetch(url, SEGMENT_LIMIT, f"el segmento HLS {index + 1}", byte_range)
+        maximum = 64 * 1024 if self.format == "webvtt" else SEGMENT_LIMIT
+        data = self.fetch(url, maximum, f"el segmento HLS {index + 1}", byte_range)
+        if self.format == "webvtt" and not data:
+            raise HLSError("hls_rendition_format", "El segmento WebVTT está vacío y carece de cabecera.")
         if self.format == "mov":
             kinds = set()
             for kind, content in mp4_boxes(data):
@@ -334,7 +342,8 @@ class HLSVideo:
                         raise HLSError("hls_segment_format", "El fragmento MP4 no declara pistas con marcas temporales.")
             if not {b"moof", b"mdat"} <= kinds or b"moov" in kinds:
                 raise HLSError("hls_segment_format", f"El segmento HLS {index + 1} no contiene un fragmento MP4.")
-        elif not data or len(data) % TS_PACKET_SIZE or data[::TS_PACKET_SIZE].count(0x47) != len(data) // TS_PACKET_SIZE:
+        elif self.format == "mpegts" and (
+                not data or len(data) % TS_PACKET_SIZE or data[::TS_PACKET_SIZE].count(0x47) != len(data) // TS_PACKET_SIZE):
             raise HLSError("hls_segment_format", f"El segmento HLS {index + 1} no es MPEG-TS continuo.")
         self.segments_read += 1
         return data

@@ -13,6 +13,7 @@ from .acquisition import SourceError, TransportError, https_url
 from .evidence_lock import lock_workspace
 from .hls import HLSError, configured_media_origin
 from .hls_live import probe
+from .hls_renditions import ROLES, open_renditions, read_rendition_batch
 from .live_tracks import clock_deltas, presentation
 
 
@@ -36,6 +37,9 @@ def monitor_store(path):
                 );
                 CREATE TABLE IF NOT EXISTS events (
                     id INTEGER PRIMARY KEY, payload TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS rendition_state (
+                    id INTEGER PRIMARY KEY CHECK(id = 1), payload TEXT NOT NULL
                 );
             """)
             yield db
@@ -73,11 +77,96 @@ def monitor_summary(path):
             "next_sequence": int(source[0]), "last_event": last}
 
 
+def read_with_recovery(read, checkpoint):
+    for reconnects in range(RECONNECT_LIMIT + 1):
+        checkpoint()
+        try:
+            return read(), reconnects
+        except SourceError as error:
+            transient = (isinstance(error, TransportError) or isinstance(error.__cause__, TransportError) or
+                         isinstance(error, HLSError) and error.code == "hls_live_idle")
+            if not transient or reconnects == RECONNECT_LIMIT:
+                raise
+            for _ in range(10 * (reconnects + 1)):
+                checkpoint()
+                time.sleep(0.05)
+
+
+def commit_batch(db, event, checkpoint, on_event, *, rendition_state=None):
+    checkpoint()
+    started = time.monotonic()
+    with db:
+        identifier = db.execute("INSERT INTO events(payload) VALUES (?)", (json.dumps(event),)).lastrowid
+        db.execute("UPDATE source SET cursor = ?, closed = ? WHERE id = 1",
+                   (str(event["next_sequence"]), event["closed"]))
+        if rendition_state is not None:
+            db.execute("UPDATE rendition_state SET payload = ? WHERE id = 1", (json.dumps(rendition_state),))
+        db.execute("DELETE FROM events WHERE id <= ?", (identifier - EVENT_RETENTION,))
+    on_event({"event_id": identifier, **event, "persist_to_notification_seconds": time.monotonic() - started})
+
+
+def run_rendition_monitor(urls, path, *, batch_segments, idle_limit, batches, checkpoint, on_event, media_origins):
+    fingerprint = hashlib.sha256(json.dumps(urls, sort_keys=True).encode()).hexdigest()
+    with monitor_store(path) as db:
+        source = db.execute("SELECT fingerprint, closed FROM source WHERE id = 1").fetchone()
+        if source and source[0] != fingerprint:
+            raise ValueError("Usa un archivo de estado distinto para este conjunto de rendiciones.")
+        if source and source[1]:
+            return 0
+        saved = db.execute("SELECT payload FROM rendition_state WHERE id = 1").fetchone()
+        stable = saved[0] if saved else None
+
+        def read():
+            nonlocal stable
+            proposed = json.loads(stable) if stable else None
+            readers = open_renditions(urls, proposed["positions"] if proposed else None,
+                                      batch_segments=batch_segments, idle_limit=idle_limit,
+                                      media_origins=media_origins, checkpoint=checkpoint)
+            if proposed is None:
+                positions = {role: {"next_sequence": reader.start_sequence} for role, reader in readers.items()}
+                proposed = {"positions": positions, "timing": {"open": any(
+                    not reader.playlist.closed for reader in readers.values())}}
+                checkpoint()
+                with db:
+                    db.execute("INSERT INTO source(id, fingerprint, cursor) VALUES (1, ?, ?)",
+                               (fingerprint, str(positions["video"]["next_sequence"])))
+                    stable = json.dumps(proposed)
+                    db.execute("INSERT INTO rendition_state VALUES (1, ?)", (stable,))
+            return read_rendition_batch(readers, proposed["positions"], proposed["timing"], checkpoint), proposed
+
+        count = 0
+        while batches is None or count < batches:
+            started = time.monotonic()
+            (result, proposed), reconnects = read_with_recovery(read, checkpoint)
+            if result is None:
+                checkpoint()
+                with db:
+                    db.execute("UPDATE source SET closed = 1 WHERE id = 1")
+                break
+            event = {**result, "reconnects": reconnects, "time": time.time(),
+                     "ready_wall_seconds_with_recovery": time.monotonic() - started}
+            commit_batch(db, event, checkpoint, on_event, rendition_state=proposed)
+            stable = json.dumps(proposed)
+            count += 1
+            if result["closed"]:
+                break
+        return count
+
+
 def run_monitor(url, path, *, batch_segments, idle_limit, batches=None, on_event=lambda event: None,
-                checkpoint=lambda: None, multitrack=False, media_origins=()):
+                checkpoint=lambda: None, multitrack=False, media_origins=(), audio_url=None, subtitles_url=None):
     """Commit each verified batch and its next sequence before notifying the caller."""
     if batches is not None and (type(batches) is not int or batches < 1):
         raise ValueError("El límite de lotes debe ser un entero positivo.")
+    if audio_url is not None or subtitles_url is not None:
+        if multitrack or audio_url is None or subtitles_url is None:
+            raise ValueError("Indica audio y WebVTT por separado, sin --multitrack.")
+        urls = {role: https_url(value) for role, value in zip(ROLES, (url, audio_url, subtitles_url), strict=True)}
+        if len(set(urls.values())) != len(ROLES):
+            raise ValueError("Cada rendición requiere su propia lista HTTPS.")
+        return run_rendition_monitor(urls, path, batch_segments=batch_segments, idle_limit=idle_limit,
+                                     batches=batches, checkpoint=checkpoint, on_event=on_event,
+                                     media_origins=media_origins)
     fingerprint = hashlib.sha256(https_url(url).encode()).hexdigest()
     with monitor_store(path) as db:
         source = db.execute("SELECT fingerprint, cursor, closed FROM source WHERE id = 1").fetchone()
@@ -101,23 +190,12 @@ def run_monitor(url, path, *, batch_segments, idle_limit, batches=None, on_event
         count = 0
         while batches is None or count < batches:
             batch_started = time.monotonic()
-            reconnects = 0
-            while True:
-                checkpoint()
-                try:
-                    result = probe(url, max_segments=batch_segments, idle_limit=idle_limit, cursor=cursor,
-                                   checkpoint=checkpoint, resumable=True, opened=remember_start, multitrack=multitrack,
-                                   media_origins=media_origins)
-                    break
-                except SourceError as error:
-                    transient = (isinstance(error, TransportError) or isinstance(error.__cause__, TransportError) or
-                                 isinstance(error, HLSError) and error.code == "hls_live_idle")
-                    if not transient or reconnects >= RECONNECT_LIMIT:
-                        raise
-                    reconnects += 1
-                    for _ in range(10 * reconnects):
-                        checkpoint()
-                        time.sleep(0.05)
+            def read():
+                return probe(url, max_segments=batch_segments, idle_limit=idle_limit, cursor=cursor,
+                             checkpoint=checkpoint, resumable=True, opened=remember_start, multitrack=multitrack,
+                             media_origins=media_origins)
+
+            result, reconnects = read_with_recovery(read, checkpoint)
             if not result["segments"]:
                 with db:
                     db.execute("UPDATE source SET closed = 1 WHERE id = 1")
@@ -147,13 +225,7 @@ def run_monitor(url, path, *, batch_segments, idle_limit, batches=None, on_event
             cursor += result["segments"]
             event = {**result, "next_sequence": cursor, "reconnects": reconnects, "time": time.time(),
                      "ready_wall_seconds_with_recovery": time.monotonic() - batch_started}
-            checkpoint()
-            started = time.monotonic()
-            with db:
-                identifier = db.execute("INSERT INTO events(payload) VALUES (?)", (json.dumps(event),)).lastrowid
-                db.execute("UPDATE source SET cursor = ?, closed = ? WHERE id = 1", (str(cursor), result["closed"]))
-                db.execute("DELETE FROM events WHERE id <= ?", (identifier - EVENT_RETENTION,))
-            on_event({"event_id": identifier, **event, "persist_to_notification_seconds": time.monotonic() - started})
+            commit_batch(db, event, checkpoint, on_event)
             count += 1
             previous = result
             if result["closed"]:
@@ -170,11 +242,14 @@ def main():
     parser.add_argument("--idle-seconds", type=int, default=30)
     parser.add_argument("--batches", type=int)
     parser.add_argument("--multitrack", action="store_true", help="Decodifica vídeo, audio y subtítulos de texto integrados.")
+    parser.add_argument("--audio-url", help="Lista de audio fMP4 de la misma presentación.")
+    parser.add_argument("--subtitles-url", help="Lista de subtítulos WebVTT de la misma presentación.")
     parser.add_argument("--media-origin", type=configured_media_origin, action="append", default=[])
     args = parser.parse_args()
     try:
         run_monitor(args.url, args.state, batch_segments=args.batch_segments, idle_limit=args.idle_seconds,
                     batches=args.batches, multitrack=args.multitrack, media_origins=args.media_origin,
+                    audio_url=args.audio_url, subtitles_url=args.subtitles_url,
                     on_event=lambda event: print(json.dumps(event), flush=True))
     except KeyboardInterrupt:
         return
