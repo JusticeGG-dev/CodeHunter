@@ -1,5 +1,6 @@
 """Probe a bounded, authorized live HTTPS HLS source without writing media."""
 import argparse
+import hashlib
 import json
 import time
 
@@ -9,17 +10,41 @@ from .hls import HLSError, HLSVideo, PLAYLIST_LIMIT, read_playlist
 
 
 class LiveHLSVideo(HLSVideo):
-    def __init__(self, manifest, headers, checkpoint, *, max_segments, idle_limit):
+    def __init__(self, manifest, headers, checkpoint, *, max_segments, idle_limit, cursor=None, resumable=False):
         if not 1 <= max_segments <= 600 or not 1 <= idle_limit <= 120:
             raise ValueError("El control admite de 1 a 600 segmentos y entre 1 y 120 segundos sin datos.")
         self.url = manifest.response.geturl()
         super().__init__(manifest, headers, checkpoint, allow_live=True)
-        self.start_sequence = self.playlist.sequence
+        self.resumable = resumable
+        self.initialization_digest = None
+        self.initialization_seconds = self.segment_seconds = 0.0
+        self.playlist_seconds = self.wait_seconds = 0.0
+        self.start_sequence = self.playlist.sequence if cursor is None else cursor
+        self.verify_playlist(self.playlist)
         self.duration = None
         self.max_segments = max_segments
         self.idle_limit = idle_limit
         self.playlist_loads = 1
         self.playlist_retries = 0
+
+    def verify_playlist(self, playlist):
+        if self.resumable and (not playlist.independent or not playlist.initialization):
+            raise HLSError("hls_resume_format", "La reanudación requiere MP4 fragmentado con segmentos independientes.")
+        if self.start_sequence < playlist.sequence:
+            raise HLSError("hls_live_gap", "La lista ya no contiene el segmento guardado en el cursor.")
+        if playlist.closed and self.start_sequence > playlist.end_sequence:
+            raise HLSError("hls_live_update", "El final anunciado está antes del cursor guardado.")
+
+    def fetch(self, url, maximum, label):
+        started = time.monotonic()
+        data = super().fetch(url, maximum, label)
+        elapsed = time.monotonic() - started
+        if self.initialization and not self.initialized:
+            self.initialization_digest = hashlib.sha256(data).hexdigest()
+            self.initialization_seconds += elapsed
+        else:
+            self.segment_seconds += elapsed
+        return data
 
     def complete(self):
         return (self.segments_read >= self.max_segments or
@@ -33,6 +58,8 @@ class LiveHLSVideo(HLSVideo):
         previous = self.playlist
         if snapshot.sequence < previous.sequence or snapshot.end_sequence < previous.end_sequence:
             return  # The origin or CDN returned an older snapshot.
+        if self.resumable and not snapshot.independent:
+            raise HLSError("hls_resume_format", "La lista dejó de declarar segmentos independientes.")
         if snapshot.initialization != previous.initialization or snapshot.origin != self.origin:
             raise HLSError("hls_live_update", "El directo cambió de inicialización u origen durante la lectura.")
         start = max(snapshot.sequence, previous.sequence)
@@ -52,25 +79,36 @@ class LiveHLSVideo(HLSVideo):
             if offset < len(self.playlist.segments):
                 return self.playlist.segments[offset]
             interval = max(0.25, min(5.0, self.playlist.target / 2))
-            resume_at = min(deadline, time.monotonic() + interval)
+            waiting = time.monotonic()
+            resume_at = min(deadline, waiting + interval)
             while (remaining := resume_at - time.monotonic()) > 0:
                 self.checkpoint()
                 time.sleep(min(0.05, remaining))
+            self.wait_seconds += time.monotonic() - waiting
             self.checkpoint()
             if time.monotonic() >= deadline:
                 raise HLSError("hls_live_idle", "El directo no anunció otro segmento dentro del plazo configurado.")
+            started = time.monotonic()
             try:
                 self.refresh()
             except TransportError:
                 self.playlist_retries += 1
+            finally:
+                self.playlist_seconds += time.monotonic() - started
         return None
 
 
-def probe(url, *, max_segments, idle_limit, checkpoint=lambda: None):
+def probe(url, *, max_segments, idle_limit, checkpoint=lambda: None, cursor=None, resumable=False,
+          opened=lambda sequence: None):
     started = time.monotonic()
     headers = {"User-Agent": "CodeHunter HLS probe"}
     with HTTPSMedia(url, headers, checkpoint, streaming=False, max_bytes=PLAYLIST_LIMIT) as manifest:
-        source = LiveHLSVideo(manifest, headers, checkpoint, max_segments=max_segments, idle_limit=idle_limit)
+        source = LiveHLSVideo(manifest, headers, checkpoint, max_segments=max_segments, idle_limit=idle_limit,
+                              cursor=cursor, resumable=resumable)
+    source.playlist_seconds = time.monotonic() - started
+    opened(source.start_sequence)
+    if source.complete():
+        return {"start_sequence": source.start_sequence, "segments": 0, "closed": True}
     count = 0
     first = last = first_frame_seconds = None
     with decoded_video(source, checkpoint) as video:
@@ -82,8 +120,16 @@ def probe(url, *, max_segments, idle_limit, checkpoint=lambda: None):
             count += 1
     if not count:
         raise DecodeError("FFmpeg no pudo decodificar ningún fotograma del directo.")
+    elapsed = time.monotonic() - started
+    acquisition = source.initialization_seconds + source.segment_seconds + source.playlist_seconds
     return {"decoded_frames": count, "first": first, "last": last, "first_frame_seconds": first_frame_seconds,
-            "segments": source.segments_read, "playlist_loads": source.playlist_loads,
+            "start_sequence": source.start_sequence, "segments": source.segments_read,
+            "closed": source.playlist.closed and source.start_sequence + source.segments_read == source.playlist.end_sequence,
+            "initialization_sha256": source.initialization_digest, "initialization_seconds": source.initialization_seconds,
+            "segment_acquisition_seconds": source.segment_seconds, "playlist_seconds": source.playlist_seconds,
+            "poll_wait_seconds": source.wait_seconds, "batch_wall_seconds": elapsed,
+            "decode_and_overhead_seconds": max(0, elapsed - acquisition - source.wait_seconds),
+            "playlist_loads": source.playlist_loads,
             "playlist_retries": source.playlist_retries, "segment_retries": source.retries, "media_bytes": source.bytes_read}
 
 

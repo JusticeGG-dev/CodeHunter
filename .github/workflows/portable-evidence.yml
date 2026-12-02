@@ -11,6 +11,7 @@ on:
       - "codehunter/decoding.py"
       - "codehunter/hls.py"
       - "codehunter/hls_live.py"
+      - "codehunter/hls_monitor.py"
       - "codehunter/results.py"
       - "codehunter/scan.py"
       - "tests/test_hls.py"

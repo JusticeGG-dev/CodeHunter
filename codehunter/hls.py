@@ -16,7 +16,7 @@ MAX_TRACKS = 64
 READ_SIZE = 64 * 1024
 TS_PACKET_SIZE = 188
 HLS_TYPES = {"application/vnd.apple.mpegurl", "application/x-mpegurl", "audio/mpegurl", "audio/x-mpegurl"}
-PLAYLIST_TAGS = {"#EXT-X-VERSION", "#EXT-X-PLAYLIST-TYPE", "#EXT-X-INDEPENDENT-SEGMENTS", "#EXT-X-PROGRAM-DATE-TIME"}
+PLAYLIST_TAGS = {"#EXT-X-VERSION", "#EXT-X-PLAYLIST-TYPE", "#EXT-X-PROGRAM-DATE-TIME"}
 
 
 class HLSError(SourceError):
@@ -34,6 +34,7 @@ class Playlist:
     sequence: int
     target: int | None
     closed: bool
+    independent: bool
 
     @property
     def end_sequence(self):
@@ -71,6 +72,7 @@ def parse_playlist(data, url, *, allow_live=False):
     duration = Fraction(0)
     pending = None
     closed = False
+    independent = False
     initialization = None
     origin = https_origin(url)
     sequence = target = None
@@ -99,6 +101,8 @@ def parse_playlist(data, url, *, allow_live=False):
                 raise invalid()
         elif line == "#EXT-X-ENDLIST":
             closed = True
+        elif line == "#EXT-X-INDEPENDENT-SEGMENTS":
+            independent = True
         elif tag == "#EXT-X-MEDIA-SEQUENCE":
             if sequence is not None or segments or not re.fullmatch(r"[0-9]{1,20}", value):
                 raise invalid()
@@ -126,7 +130,7 @@ def parse_playlist(data, url, *, allow_live=False):
         raise HLSError("hls_live", "La lista HLS sigue abierta. Esta opción admite vídeos HLS grabados y finalizados.")
     if pending is not None or not segments or (not closed and target is None):
         raise invalid()
-    return Playlist(tuple(segments), duration, origin, initialization, sequence or 0, target, closed)
+    return Playlist(tuple(segments), duration, origin, initialization, sequence or 0, target, closed, independent)
 
 
 def read_playlist(manifest, *, allow_live=False):
