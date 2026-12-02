@@ -38,9 +38,9 @@ class LiveHLSVideo(HLSVideo):
         if playlist.closed and self.start_sequence > playlist.end_sequence:
             raise HLSError("hls_live_update", "El final anunciado está antes del cursor guardado.")
 
-    def fetch(self, url, maximum, label):
+    def fetch(self, url, maximum, label, byte_range=None):
         started = time.monotonic()
-        data = super().fetch(url, maximum, label)
+        data = super().fetch(url, maximum, label, byte_range)
         elapsed = time.monotonic() - started
         if self.initialization and not self.initialized:
             self.initialization_digest = hashlib.sha256(data).hexdigest()
@@ -63,20 +63,21 @@ class LiveHLSVideo(HLSVideo):
             return  # The origin or CDN returned an older snapshot.
         if self.resumable and not snapshot.independent:
             raise HLSError("hls_resume_format", "La lista dejó de declarar segmentos independientes.")
-        if snapshot.initialization != previous.initialization or snapshot.origin != self.origin:
+        if (snapshot.initialization != previous.initialization or snapshot.initialization_range != previous.initialization_range or
+                snapshot.origin != self.origin):
             raise HLSError("hls_live_update", "El directo cambió de inicialización u origen durante la lectura.")
         start = max(snapshot.sequence, previous.sequence)
         end = min(snapshot.end_sequence, previous.end_sequence)
         for sequence in range(start, end):
             old_index, new_index = sequence - previous.sequence, sequence - snapshot.sequence
-            if snapshot.segments[new_index] != previous.segments[old_index]:
+            if snapshot.part(new_index) != previous.part(old_index):
                 raise HLSError("hls_live_update", "El directo cambió una referencia ya anunciada.")
             old_date, new_date = previous.program_date_times[old_index], snapshot.program_date_times[new_index]
             if old_date is not None and new_date is not None and old_date != new_date:
                 self.program_date_changed = True
         self.playlist = snapshot
 
-    def next_url(self):
+    def next_reference(self):
         deadline = time.monotonic() + self.idle_limit
         sequence = self.start_sequence + self.segments_read
         while not self.complete():
@@ -85,7 +86,7 @@ class LiveHLSVideo(HLSVideo):
                 raise HLSError("hls_live_gap", "La lista avanzó antes de recibir un segmento. El control terminó con un hueco.")
             if offset < len(self.playlist.segments):
                 self.program_dates.append(self.playlist.program_date_times[offset])
-                return self.playlist.segments[offset]
+                return self.playlist.part(offset)
             interval = max(0.25, min(5.0, self.playlist.target / 2))
             waiting = time.monotonic()
             resume_at = min(deadline, waiting + interval)

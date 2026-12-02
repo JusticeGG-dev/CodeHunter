@@ -17,7 +17,7 @@ MAX_TRACKS = 64
 READ_SIZE = 64 * 1024
 TS_PACKET_SIZE = 188
 HLS_TYPES = {"application/vnd.apple.mpegurl", "application/x-mpegurl", "audio/mpegurl", "audio/x-mpegurl"}
-PLAYLIST_TAGS = {"#EXT-X-VERSION", "#EXT-X-PLAYLIST-TYPE"}
+PLAYLIST_TAGS = {"#EXT-X-VERSION", "#EXT-X-PLAYLIST-TYPE", "#EXT-X-BITRATE"}
 
 
 class HLSError(SourceError):
@@ -37,10 +37,15 @@ class Playlist:
     closed: bool
     independent: bool
     program_date_times: tuple[str | None, ...]
+    ranges: tuple[tuple[int, int] | None, ...]
+    initialization_range: tuple[int, int] | None
 
     @property
     def end_sequence(self):
         return self.sequence + len(self.segments)
+
+    def part(self, index):
+        return self.segments[index], self.ranges[index]
 
 
 def is_hls(media):
@@ -49,7 +54,7 @@ def is_hls(media):
 
 
 def read_bounded(media, maximum):
-    if media.total is not None and media.total > maximum:
+    if media.payload_length is not None and media.payload_length > maximum:
         raise SourceError(f"La respuesta HTTPS supera el límite de {maximum // 1024**2} MiB.")
     data = bytearray()
     while chunk := media.read(min(READ_SIZE, maximum + 1 - len(data))):
@@ -82,13 +87,16 @@ def parse_playlist(data, url, *, allow_live=False):
     if not lines or lines[0] != "#EXTM3U":
         raise invalid()
     segments = []
+    ranges = []
     program_dates = []
     duration = Fraction(0)
     pending = None
+    pending_range = None
     program_date = None
     closed = False
     independent = False
     initialization = None
+    initialization_range = None
     origin = https_origin(url)
     sequence = target = None
 
@@ -102,6 +110,16 @@ def parse_playlist(data, url, *, allow_live=False):
             return child
         except ValueError:
             raise HLSError("hls_origin", "Los segmentos deben pertenecer al mismo origen HTTPS de la lista.") from None
+
+    def parse_range(value, implicit, maximum):
+        match = re.fullmatch(r"([0-9]{1,8})(?:@([0-9]{1,19}))?", value)
+        if not match:
+            raise invalid()
+        length = int(match[1])
+        offset = int(match[2]) if match[2] is not None else implicit
+        if not 0 < length <= maximum or offset is None or offset + length > 2**63 - 1:
+            raise invalid()
+        return offset, length
 
     for line in lines[1:]:
         if not line:
@@ -129,10 +147,18 @@ def parse_playlist(data, url, *, allow_live=False):
                 raise invalid()
             target = int(value)
         elif tag == "#EXT-X-MAP":
-            mapping = re.fullmatch(r'URI="([^"\r\n]+)"', value)
-            if not mapping or initialization is not None or segments:
-                raise HLSError("hls_unsupported", "HLS requiere una única inicialización MP4 sin rangos de bytes.")
-            initialization = reference(mapping[1])
+            attributes = list(re.finditer(r'(URI|BYTERANGE)="([^"\r\n]+)"(?:,|$)', value))
+            mapping = {attribute[1]: attribute[2] for attribute in attributes}
+            if (initialization is not None or segments or "URI" not in mapping or len(attributes) != len(mapping) or
+                    value.endswith(",") or "".join(attribute[0] for attribute in attributes) != value):
+                raise HLSError("hls_unsupported", "HLS requiere una única inicialización MP4 con atributos compatibles.")
+            initialization = reference(mapping["URI"])
+            if "BYTERANGE" in mapping:
+                initialization_range = parse_range(mapping["BYTERANGE"], None, INITIALIZATION_LIMIT)
+        elif tag == "#EXT-X-BYTERANGE":
+            if not value or pending_range is not None:
+                raise invalid()
+            pending_range = value
         elif tag in PLAYLIST_TAGS or (line.startswith("#") and not line.startswith("#EXT")):
             continue
         elif line.startswith("#"):
@@ -140,17 +166,22 @@ def parse_playlist(data, url, *, allow_live=False):
         else:
             if pending is None or len(segments) >= MAX_SEGMENTS:
                 raise invalid()
-            segments.append(reference(line))
+            child = reference(line)
+            previous = ranges[-1] if ranges and segments[-1] == child else None
+            implicit = sum(previous) if previous is not None else None
+            ranges.append(parse_range(pending_range, implicit, SEGMENT_LIMIT) if pending_range is not None else None)
+            segments.append(child)
             program_dates.append(program_date)
             duration += pending
             pending = None
+            pending_range = None
             program_date = None
     if not closed and not allow_live:
         raise HLSError("hls_live", "La lista HLS sigue abierta. Esta opción admite vídeos HLS grabados y finalizados.")
-    if pending is not None or not segments or (not closed and target is None):
+    if pending is not None or pending_range is not None or not segments or (not closed and target is None):
         raise invalid()
     return Playlist(tuple(segments), duration, origin, initialization, sequence or 0, target, closed, independent,
-                    tuple(program_dates))
+                    tuple(program_dates), tuple(ranges), initialization_range)
 
 
 def read_playlist(manifest, *, allow_live=False):
@@ -214,6 +245,7 @@ class HLSVideo:
         self.format = "mov" if self.initialization else "mpegts"
         self.initialized = False
         self.track_times = {}
+        self.representations = {}
         self.buffer = b""
         self.offset = 0
         self.segments_read = 0
@@ -227,8 +259,8 @@ class HLSVideo:
     def complete(self):
         return self.segments_read == len(self.segments)
 
-    def next_url(self):
-        return None if self.complete() else self.segments[self.segments_read]
+    def next_reference(self):
+        return None if self.complete() else self.playlist.part(self.segments_read)
 
     def read(self, size):
         if self.failure is not None:
@@ -259,17 +291,18 @@ class HLSVideo:
 
     def next_part(self):
         if self.initialization and not self.initialized:
-            data = self.fetch(self.initialization, INITIALIZATION_LIMIT, "la inicialización HLS")
+            data = self.fetch(self.initialization, INITIALIZATION_LIMIT, "la inicialización HLS", self.playlist.initialization_range)
             kinds = {kind for kind, _ in mp4_boxes(data) if kind in {b"ftyp", b"moov", b"moof", b"mdat"}}
             if not {b"ftyp", b"moov"} <= kinds or kinds & {b"moof", b"mdat"}:
                 raise HLSError("hls_segment_format", "La inicialización HLS no contiene un encabezado MP4 compatible.")
             self.initialized = True
             return data
         index = self.segments_read
-        url = self.next_url()
-        if url is None:
+        part = self.next_reference()
+        if part is None:
             return b""
-        data = self.fetch(url, SEGMENT_LIMIT, f"el segmento HLS {index + 1}")
+        url, byte_range = part
+        data = self.fetch(url, SEGMENT_LIMIT, f"el segmento HLS {index + 1}", byte_range)
         if self.format == "mov":
             kinds = set()
             for kind, content in mp4_boxes(data):
@@ -293,12 +326,15 @@ class HLSVideo:
         self.segments_read += 1
         return data
 
-    def fetch(self, url, maximum, label):
+    def fetch(self, url, maximum, label, byte_range=None):
         for attempt in range(3):
             try:
                 with HTTPSMedia(url, self.headers, self.checkpoint, streaming=False,
-                                max_bytes=maximum, allowed_origin=self.origin) as media:
+                                max_bytes=maximum, allowed_origin=self.origin, byte_range=byte_range,
+                                representation=self.representations.get(url) if byte_range is not None else None) as media:
                     data = read_bounded(media, maximum)
+                    if byte_range is not None:
+                        self.representations[url] = (media.total, media.validators)
             except TransportError as error:
                 if attempt == 2:
                     raise HLSError("hls_segment", f"No se pudo leer {label}: {error}") from error
