@@ -11,7 +11,7 @@ from PIL import ImageChops
 
 from .acquisition import HTTPSMedia
 from .decoding import DecodeError, decoded_video, display_image
-from .engines import EngineRegistry, FrameEngine, VisionCodeEngine, ascii_code_candidates, default_registry
+from .engines import EngineRegistry, FrameEngine, VisionCodeEngine, ascii_code_candidates, default_registry, recommended_ocr
 from .process_metrics import peak_rss_bytes
 from .results import Evidence, group_detections
 from .reuse import PixelReuseCache
@@ -49,6 +49,10 @@ def settings(values, *, registry: EngineRegistry | None = None):
         raise ValueError("Nivel de OCR desconocido.")
 
     engines = values.get("engines", "vision")
+    if engines == "auto":
+        engines = recommended_ocr()
+        if engines is None:
+            raise ValueError("No hay un motor OCR instalado. En Linux o Windows, instala el extra con pip install '.[paddle]'.")
     if engines == "hybrid":
         engines = ["vision", "paddle"]
     elif isinstance(engines, str):
