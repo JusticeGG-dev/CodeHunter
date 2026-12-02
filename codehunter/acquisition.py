@@ -25,6 +25,10 @@ class SourceError(ValueError):
     pass
 
 
+class TransportError(SourceError):
+    """A response may be retried before any of its bytes reach the decoder."""
+
+
 def https_url(value):
     if any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in value):
         raise SourceError("La URL contiene caracteres no válidos.")
@@ -37,8 +41,19 @@ def https_url(value):
 
 
 class HTTPSRedirects(urllib.request.HTTPRedirectHandler):
+    def __init__(self, allowed_origin=None):
+        self.allowed_origin = allowed_origin
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return super().redirect_request(req, fp, code, msg, headers, https_url(newurl))
+        url = https_url(newurl)
+        if self.allowed_origin is not None and https_origin(url) != self.allowed_origin:
+            raise SourceError("La redirección del segmento sale del origen HTTPS de la lista HLS.")
+        return super().redirect_request(req, fp, code, msg, headers, url)
+
+
+def https_origin(url):
+    parts = urlsplit(https_url(url))
+    return parts.hostname, parts.port or 443
 
 
 def resolve_page(url, checkpoint):
@@ -102,11 +117,12 @@ def resolve_page(url, checkpoint):
 class HTTPSMedia:
     """Bounded file-like HTTPS input for FFmpeg, with optional byte seeking."""
 
-    def __init__(self, url, headers, checkpoint, *, streaming):
+    def __init__(self, url, headers, checkpoint, *, streaming, max_bytes=MAX_SOURCE, allowed_origin=None):
         self.url = https_url(url)
         self.headers = dict(headers, **{"Accept-Encoding": "identity"})
         self.checkpoint = checkpoint
-        self.opener = urllib.request.build_opener(HTTPSRedirects())
+        self.opener = urllib.request.build_opener(HTTPSRedirects(allowed_origin))
+        self.max_bytes = max_bytes
         self.response = None
         self.content_type = None
         self.total = self.end = None
@@ -141,9 +157,10 @@ class HTTPSMedia:
             self.response = self.opener.open(request, timeout=SOCKET_TIMEOUT)
         except urllib.error.HTTPError as error:
             error.close()
-            raise SourceError(f"La fuente HTTPS respondió con HTTP {error.code}.") from None
+            kind = TransportError if error.code in {408, 429, 500, 502, 503, 504} else SourceError
+            raise kind(f"La fuente HTTPS respondió con HTTP {error.code}.") from None
         except (OSError, http.client.HTTPException):
-            raise SourceError("No se pudo conectar a la fuente HTTPS o validar su certificado.") from None
+            raise TransportError("No se pudo conectar a la fuente HTTPS o validar su certificado.") from None
         try:
             self._validate_response(offset, request_range)
         except Exception:
@@ -181,8 +198,8 @@ class HTTPSMedia:
                 raise SourceError("La fuente cambió durante la lectura.")
             if value is not None:
                 self.validators[name] = value
-        if total is not None and not 0 <= total <= MAX_SOURCE:
-            raise SourceError("El vídeo supera el límite de 8 GiB.")
+        if total is not None and not 0 <= total <= self.max_bytes:
+            raise SourceError(self.size_error())
         if response.headers.get("Content-Type"):
             self.content_type = response.headers.get_content_type()
         self.total = total
@@ -190,6 +207,11 @@ class HTTPSMedia:
 
     def seekable(self):
         return self.ranges
+
+    def size_error(self):
+        if self.max_bytes == MAX_SOURCE:
+            return "El vídeo supera el límite de 8 GiB."
+        return f"La respuesta HTTPS supera el límite de {self.max_bytes // 1024**2} MiB."
 
     def tell(self):
         return self.position
@@ -226,14 +248,14 @@ class HTTPSMedia:
             chunk = self.response.read1(size)
         except (OSError, http.client.HTTPException) as error:
             self.checkpoint()
-            raise SourceError("La conexión se interrumpió mientras se leía el vídeo.") from error
+            raise TransportError("La conexión se interrumpió mientras se leía el vídeo.") from error
         self.checkpoint()
         if not chunk and self.end is not None and self.cursor < self.end:
-            raise SourceError("La fuente HTTPS entregó el vídeo incompleto.")
+            raise TransportError("La fuente HTTPS entregó el vídeo incompleto.")
         self.position += len(chunk)
         self.cursor += len(chunk)
-        if self.position > MAX_SOURCE:
-            raise SourceError("El vídeo supera el límite de 8 GiB.")
+        if self.position > self.max_bytes:
+            raise SourceError(self.size_error())
         return chunk
 
 
