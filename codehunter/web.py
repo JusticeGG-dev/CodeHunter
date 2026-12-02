@@ -64,6 +64,7 @@ def remote_decode_failure(error, media, source_type, streaming):
 class Jobs:
     def __init__(self, root, parallel_jobs=1, *, speech_engine=None, speech_language="auto"):
         self.root = root
+        self.state_files = threading.Lock()
         root.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
             self.lock_file = os.fdopen(lock_workspace(root / ".lock"), "r+b")
@@ -71,7 +72,7 @@ class Jobs:
             raise ValueError("Otra instancia de CodeHunter ya usa esta carpeta de datos.") from None
         try:
             for path in root.glob("*/job.json"):
-                state = read_json(path)
+                state = self.read_job(path.parent)
                 if state["state"] in BUSY:
                     self.discard_incomplete(path.parent)
                     self.update(path.parent, state, state="failed", failure_phase=state["state"],
@@ -100,15 +101,20 @@ class Jobs:
         write_json(directory / "job.json", job)
         return directory, job
 
-    @staticmethod
-    def update(directory, job, **changes):
+    def read_job(self, directory):
+        with self.state_files:
+            return read_json(directory / "job.json")
+
+    def update(self, directory, job, **changes):
         state = changes.get("state", job["state"])
         if state != job["state"]:
-            events = job.setdefault("state_events", [])
+            events = job.get("state_events", [])
             event_id = events[-1]["event_id"] + 1 if events else 1
-            events.append({"event_id": event_id, "state": state, "time": time.time()})
+            changes["state_events"] = [*events, {"event_id": event_id, "state": state, "time": time.time()}]
+        # Windows cannot replace job.json while an HTTP status reader has it open.
+        with self.state_files:
+            write_json(directory / "job.json", {**job, **changes})
         job.update(changes)
-        write_json(directory / "job.json", job)
 
     @staticmethod
     def discard_incomplete(directory):
@@ -144,7 +150,7 @@ class Jobs:
 
     def status(self, directory):
         with self.lifecycle:
-            job = read_json(directory / "job.json")
+            job = self.read_job(directory)
             active = self.active.get(job["id"])
             if active and job["state"] in BUSY and active[0].is_set():
                 job["state"] = "cancelling"
@@ -152,7 +158,7 @@ class Jobs:
 
     def cancel(self, directory):
         with self.lifecycle:
-            job = read_json(directory / "job.json")
+            job = self.read_job(directory)
             if self.pending.pop(job["id"], None) is not None:
                 self.cancel_waiting(directory, job)
                 self.dispatch()
