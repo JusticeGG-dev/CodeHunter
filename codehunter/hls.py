@@ -1,6 +1,7 @@
 """Read an authorized HLS video on demand through CodeHunter's HTTPS transport."""
 import re
 import time
+from dataclasses import dataclass
 from fractions import Fraction
 from urllib.parse import urljoin, urlsplit
 
@@ -15,14 +16,28 @@ MAX_TRACKS = 64
 READ_SIZE = 64 * 1024
 TS_PACKET_SIZE = 188
 HLS_TYPES = {"application/vnd.apple.mpegurl", "application/x-mpegurl", "audio/mpegurl", "audio/x-mpegurl"}
-PLAYLIST_TAGS = {"#EXT-X-VERSION", "#EXT-X-TARGETDURATION", "#EXT-X-MEDIA-SEQUENCE",
-                 "#EXT-X-PLAYLIST-TYPE", "#EXT-X-INDEPENDENT-SEGMENTS", "#EXT-X-PROGRAM-DATE-TIME"}
+PLAYLIST_TAGS = {"#EXT-X-VERSION", "#EXT-X-PLAYLIST-TYPE", "#EXT-X-INDEPENDENT-SEGMENTS", "#EXT-X-PROGRAM-DATE-TIME"}
 
 
 class HLSError(SourceError):
     def __init__(self, code, message):
         super().__init__(message)
         self.code = code
+
+
+@dataclass(frozen=True)
+class Playlist:
+    segments: tuple[str, ...]
+    duration: Fraction
+    origin: tuple[str, int]
+    initialization: str | None
+    sequence: int
+    target: int | None
+    closed: bool
+
+    @property
+    def end_sequence(self):
+        return self.sequence + len(self.segments)
 
 
 def is_hls(media):
@@ -41,8 +56,8 @@ def read_bounded(media, maximum):
     return data
 
 
-def parse_playlist(data, url):
-    """Accept closed, unencrypted media playlists with a continuous timeline."""
+def parse_playlist(data, url, *, allow_live=False):
+    """Accept unencrypted media playlists with a continuous timeline."""
     def invalid():
         return HLSError("hls_playlist", "La lista de reproducción HLS es inválida o supera sus límites.")
 
@@ -58,6 +73,7 @@ def parse_playlist(data, url):
     closed = False
     initialization = None
     origin = https_origin(url)
+    sequence = target = None
 
     def reference(value):
         try:
@@ -83,6 +99,14 @@ def parse_playlist(data, url):
                 raise invalid()
         elif line == "#EXT-X-ENDLIST":
             closed = True
+        elif tag == "#EXT-X-MEDIA-SEQUENCE":
+            if sequence is not None or segments or not re.fullmatch(r"[0-9]{1,20}", value):
+                raise invalid()
+            sequence = int(value)
+        elif tag == "#EXT-X-TARGETDURATION":
+            if target is not None or not re.fullmatch(r"[0-9]{1,4}", value) or not 1 <= int(value) <= 3600:
+                raise invalid()
+            target = int(value)
         elif tag == "#EXT-X-MAP":
             mapping = re.fullmatch(r'URI="([^"\r\n]+)"', value)
             if not mapping or initialization is not None or segments:
@@ -98,11 +122,23 @@ def parse_playlist(data, url):
             segments.append(reference(line))
             duration += pending
             pending = None
-    if not closed:
+    if not closed and not allow_live:
         raise HLSError("hls_live", "La lista HLS sigue abierta. Esta opción admite vídeos HLS grabados y finalizados.")
-    if pending is not None or not segments:
+    if pending is not None or not segments or (not closed and target is None):
         raise invalid()
-    return segments, duration, origin, initialization
+    return Playlist(tuple(segments), duration, origin, initialization, sequence or 0, target, closed)
+
+
+def read_playlist(manifest, *, allow_live=False):
+    try:
+        effective_url = manifest.response.geturl()
+        return parse_playlist(read_bounded(manifest, PLAYLIST_LIMIT), effective_url, allow_live=allow_live)
+    except HLSError:
+        raise
+    except SourceError as error:
+        if allow_live and isinstance(error, TransportError):
+            raise
+        raise HLSError("hls_playlist", str(error)) from error
 
 
 def mp4_boxes(data):
@@ -143,15 +179,12 @@ def fragment_times(fragment):
 class HLSVideo:
     """Expose a sequential stream, with one part in memory."""
 
-    def __init__(self, manifest, headers, checkpoint):
-        try:
-            effective_url = manifest.response.geturl()
-            values = parse_playlist(read_bounded(manifest, PLAYLIST_LIMIT), effective_url)
-            self.segments, self.duration, self.origin, self.initialization = values
-        except HLSError:
-            raise
-        except SourceError as error:
-            raise HLSError("hls_playlist", str(error)) from error
+    def __init__(self, manifest, headers, checkpoint, *, allow_live=False):
+        self.playlist = read_playlist(manifest, allow_live=allow_live)
+        self.segments = self.playlist.segments
+        self.duration = self.playlist.duration
+        self.origin = self.playlist.origin
+        self.initialization = self.playlist.initialization
         self.headers = headers
         self.checkpoint = checkpoint
         self.format = "mov" if self.initialization else "mpegts"
@@ -166,6 +199,12 @@ class HLSVideo:
 
     def seekable(self):
         return False
+
+    def complete(self):
+        return self.segments_read == len(self.segments)
+
+    def next_url(self):
+        return None if self.complete() else self.segments[self.segments_read]
 
     def read(self, size):
         if self.failure is not None:
@@ -198,9 +237,10 @@ class HLSVideo:
             self.initialized = True
             return data
         index = self.segments_read
-        if index == len(self.segments):
+        url = self.next_url()
+        if url is None:
             return b""
-        data = self.fetch(self.segments[index], SEGMENT_LIMIT, f"el segmento HLS {index + 1}")
+        data = self.fetch(url, SEGMENT_LIMIT, f"el segmento HLS {index + 1}")
         if self.format == "mov":
             kinds = set()
             for kind, content in mp4_boxes(data):

@@ -38,7 +38,7 @@ def decoded_video(source, checkpoint):
             stream.codec_context.thread_count = 2
             duration = round(container.duration / 1000) if container.duration is not None else None
             if hls:
-                duration = round(source.duration * 1000)
+                duration = round(source.duration * 1000) if source.duration is not None else None
             origin = Fraction(container.start_time, av.time_base) if container.start_time is not None else None
 
             def frames():
@@ -53,7 +53,7 @@ def decoded_video(source, checkpoint):
                             raise HLSError("hls_timestamps", "HLS contiene marcas temporales ausentes o discontinuas.")
                         previous = stamp
                     yield frame
-                if hls and source.segments_read != len(source.segments):
+                if hls and not source.complete():
                     raise HLSError("hls_incomplete", "FFmpeg terminó antes de leer todos los segmentos HLS.")
 
             yield Video(frames(), stream.index, duration, origin)
