@@ -4,6 +4,7 @@
   --surface: light-dark(#fff, #202832);
   --canvas: light-dark(#f2f5f8, #151b23);
   --ink: light-dark(#1d2b37, #e1eaf2);
+  --muted-ink: light-dark(#536377, #adbcca);
   --line: light-dark(#cbd5df, #424e5c);
   --accent: light-dark(#075c63, #8ee0da);
 }
@@ -39,6 +40,8 @@ fieldset, section { padding: 1rem; border: 1px solid var(--line); background: va
 label { display: grid; gap: .25rem; margin-bottom: .75rem; }
 .check { display: flex; align-items: center; }
 input, select, button, textarea { font: inherit; padding: .35rem .5rem; min-width: 0; }
+input[placeholder], textarea[placeholder] { color: var(--ink); background: var(--surface); }
+input::placeholder, textarea::placeholder { color: var(--muted-ink); opacity: 1; }
 button, a { cursor: pointer; }
 .job-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .45rem; }
 .job-list li {

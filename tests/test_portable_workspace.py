@@ -108,6 +108,32 @@ def browser_workspace(origin, video, result, hashes):
 
 
 class TestPortableWorkspace(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("CODEHUNTER_TEST_NATIVE_BROWSER") == "1", "requires Chrome and Playwright")
+    def test_profile_placeholders_keep_contrast_in_both_themes(self):
+        from playwright.sync_api import sync_playwright
+
+        with tempfile.TemporaryDirectory() as name, native_workspace(Path(name)) as origin, sync_playwright() as pw:
+            with pw.chromium.launch(channel="chrome") as browser:
+                for theme in ("light", "dark"):
+                    with self.subTest(theme=theme):
+                        page = browser.new_page(color_scheme=theme, viewport={"width": 390, "height": 844})
+                        page.goto(origin + "/#profiles")
+                        ratios = page.locator("#profiles [placeholder]").evaluate_all(r"""fields => fields.map(field => {
+                            const luminance = color => {
+                                const rgb = color.match(/\d+/g).slice(0, 3).map(value => value / 255);
+                                const [red, green, blue] = rgb.map(value => value <= 0.04045
+                                    ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+                                return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+                            };
+                            const foreground = luminance(getComputedStyle(field, "::placeholder").color);
+                            const background = luminance(getComputedStyle(field).backgroundColor);
+                            return (Math.max(foreground, background) + 0.05)
+                                / (Math.min(foreground, background) + 0.05);
+                        })""")
+                        page.close()
+                        self.assertEqual(len(ratios), 3)
+                        self.assertTrue(all(ratio >= 4.5 for ratio in ratios), ratios)
+
     def test_existing_workspace_lock_blocks_second_writer_and_reopens(self):
         with tempfile.TemporaryDirectory() as name:
             directory = Path(name)
