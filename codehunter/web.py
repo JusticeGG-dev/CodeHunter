@@ -31,6 +31,7 @@ from .hls_monitor import event_window, monitor_summary
 from .results import group_detections, read_json, write_json
 from .search import tokens
 from .speech import VoskCPU, WhisperCPP
+from .visual import ImageReference, YOLOXCPU, scan_objects
 from .workspace_media import observe_workspace
 
 STATIC = Path(__file__).parent
@@ -65,7 +66,7 @@ def remote_decode_failure(error, media, source_type, streaming):
 
 
 class Jobs:
-    def __init__(self, root, parallel_jobs=1, *, speech_engine=None, speech_language="auto"):
+    def __init__(self, root, parallel_jobs=1, *, speech_engine=None, speech_language="auto", object_model=None):
         self.root = root
         self.state_files = threading.Lock()
         root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -87,6 +88,7 @@ class Jobs:
         self.parallel_jobs = parallel_jobs
         self.speech_engine = speech_engine
         self.speech_language = speech_language
+        self.object_model = object_model
         self.lifecycle = threading.Lock()
         self.active = {}
         self.pending = {}
@@ -94,15 +96,45 @@ class Jobs:
         self.review_lock = threading.Lock()
         self.clip_lock = threading.Lock()
 
-    def create(self, name, config, state, acquisition=None):
+    def create(self, name, config, state, acquisition=None, *, visual=None):
         directory = self.root / uuid.uuid4().hex
         directory.mkdir(mode=0o700)
         job = dict(id=directory.name, name=name, config=config, state=state, created=time.time())
         job["state_events"] = [{"event_id": 1, "state": state, "time": job["created"]}]
         if acquisition is not None:
             job["acquisition"] = acquisition
+        if visual:
+            job["visual"] = visual
         write_json(directory / "job.json", job)
         return directory, job
+
+    def visual_options(self, fields, acquisition):
+        mode = fields.get("visual_mode", "")
+        if mode not in ("", "objects", "reference"):
+            raise ValueError("Selecciona un modo visual válido.")
+        if not mode:
+            return None
+        if acquisition == "stream":
+            raise ValueError("El análisis visual experimental requiere un vídeo local o una descarga completa.")
+        if mode == "objects":
+            if self.object_model is None:
+                raise ValueError("El servidor necesita un modelo local de objetos configurado.")
+            return {"mode": mode}
+        reference = fields.get("visual_reference")
+        if not isinstance(reference, str) or not re.fullmatch(r"[a-f0-9]{32}/frames/[0-9]{1,10}\.png", reference):
+            raise ValueError("Selecciona un fotograma de evidencia válido como referencia visual.")
+        self.visual_reference_path(reference)
+        return {"mode": mode, "reference": reference}
+
+    def visual_reference_path(self, reference):
+        job_id, relative_path = reference.split("/", 1)
+        directory = self.root / job_id
+        path = directory / relative_path
+        if not path.resolve().is_relative_to(self.root.resolve()) or not path.is_file():
+            raise FileNotFoundError
+        if self.read_job(directory)["state"] != "done":
+            raise ValueError("La referencia visual debe proceder de un trabajo terminado.")
+        return path
 
     def read_job(self, directory):
         with self.state_files:
@@ -124,9 +156,9 @@ class Jobs:
         (directory / "source.part").unlink(missing_ok=True)
         (directory / "result.json").unlink(missing_ok=True)
         (directory / "result.tmp").unlink(missing_ok=True)
-        frames = directory / "frames"
-        if frames.is_dir():
-            shutil.rmtree(frames)
+        for path in (directory / "frames", directory / "visual", *directory.glob("codehunter-objects-*")):
+            if path.is_dir():
+                shutil.rmtree(path)
 
     def enqueue(self, directory, job, url=None, source_type="direct"):
         with self.lifecycle:
@@ -143,7 +175,7 @@ class Jobs:
             directory, job, url, source_type, queued_at = self.pending[job_id]
             config = job["config"]
             exclusive = (config["engines"] != ["vision"] or config["workers"] != 1 or
-                         "speech" in config.get("modalities", ()))
+                         "speech" in config.get("modalities", ()) or bool(job.get("visual")))
             if self.active and (exclusive or any(running[1] for running in self.active.values())):
                 break
             del self.pending[job_id]
@@ -247,6 +279,17 @@ class Jobs:
                 self.update(directory, job, observing_tracks=True)
                 result["multimodal"] = observe_workspace(source, result, job["config"], checkpoint, streaming=streaming,
                                                          speech_engine=self.speech_engine, speech_language=self.speech_language)
+            if visual := job.get("visual"):
+                self.update(directory, job, observing_visual=True)
+                try:
+                    engine = (YOLOXCPU(self.object_model) if visual["mode"] == "objects"
+                              else ImageReference(self.visual_reference_path(visual["reference"])))
+                    result["visual"] = {"state": "done", **scan_objects(source, directory / "visual", engine,
+                                                                       checkpoint=checkpoint)}
+                except (ValueError, RuntimeError) as error:
+                    result["visual"] = {"state": "failed", "error": str(error)}
+                except OSError:
+                    result["visual"] = {"state": "failed", "error": "No se pudo leer o guardar la evidencia visual."}
             result["metrics"]["retained_source_bytes"] = 0 if streaming else source.stat().st_size
             result["metrics"]["queue_seconds"] = queue_seconds
             result["metrics"]["cpu_scope"] = "process"
@@ -254,6 +297,7 @@ class Jobs:
                 checkpoint()
                 write_json(directory / "result.json", result)
                 job.pop("observing_tracks", None)
+                job.pop("observing_visual", None)
                 self.update(directory, job, state="done", decoded=result["decoded"], analyzed=result["analyzed"],
                             position_ms=result["last_ms"], duration_ms=result["duration_ms"],
                             found=len(result["detections"]))
@@ -261,6 +305,7 @@ class Jobs:
             with self.lifecycle:
                 cancelled = event.is_set() or isinstance(error, Cancelled)
                 job.pop("observing_tracks", None)
+                job.pop("observing_visual", None)
                 try:
                     self.discard_incomplete(directory)
                     if cancelled:
@@ -433,7 +478,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if route == "/session":
             session = {"token": self.server.token, "parallel_jobs": self.jobs.parallel_jobs,
-                       "recommended_ocr": recommended_ocr()}
+                       "recommended_ocr": recommended_ocr(),
+                       "visual_objects": self.jobs.object_model is not None}
             if self.jobs.speech_engine is not None:
                 session["speech_engine"] = self.jobs.speech_engine.name
             self.json(session)
@@ -484,7 +530,7 @@ class Handler(BaseHTTPRequestHandler):
                     writer.writerow(cells)
                 self.send_payload(csv_output.getvalue().encode("utf-8-sig"), "text/csv; charset=utf-8",
                                   filename="codehunter.csv")
-        elif re.fullmatch(r"frames/\d+\.png", action):
+        elif re.fullmatch(r"(?:visual/)?frames/\d+\.png", action):
             self.file(directory / action, "image/png")
         elif action == "video":
             source = directory / "source"
@@ -583,7 +629,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Tipo de enlace o modo de adquisición inválido.")
                 if source_type == "page" or info.query:
                     name = info.hostname
-                directory, job = self.jobs.create(name[:240], settings(body), "queued", acquisition)
+                visual = self.jobs.visual_options(body, acquisition)
+                directory, job = self.jobs.create(name[:240], settings(body), "queued", acquisition, visual=visual)
                 self.jobs.enqueue(directory, job, url, source_type)
                 self.json({"id": job["id"]}, 202)
             elif (match := JOB_PATH.fullmatch(request.path)) and match[2] == "cancel":
@@ -630,7 +677,8 @@ class Handler(BaseHTTPRequestHandler):
         if "X-CodeHunter-Search-Profile" in self.headers:
             fields["profile"] = json.loads(unquote(self.headers["X-CodeHunter-Search-Profile"]))
         name = Path(fields.get("name", "Vídeo local")).name[:240]
-        directory, job = self.jobs.create(name, settings(fields), "importing")
+        visual = self.jobs.visual_options(fields, None)
+        directory, job = self.jobs.create(name, settings(fields), "importing", visual=visual)
         partial = directory / "source.part"
         try:
             with partial.open("wb") as dest:
@@ -676,6 +724,7 @@ def main():
     parser.add_argument("--data", type=Path, default=Path(".codehunter"))
     parser.add_argument("--parallel-jobs", type=int, choices=(1, 2), default=1,
                         help="Límite experimental de trabajos Vision con un trabajador cada uno.")
+    parser.add_argument("--object-model", type=Path, help="Modelo ONNX local de YOLOX para la opción experimental.")
     parser.add_argument("--speech-engine", choices=("whisper.cpp", "vosk"))
     parser.add_argument("--speech-model", type=Path)
     parser.add_argument("--speech-binary", type=Path)
@@ -686,6 +735,8 @@ def main():
     args = parser.parse_args()
     if shutil.which("ffmpeg") is None:
         parser.error("FFmpeg no está en PATH. Instala FFmpeg para tu sistema.")
+    if args.object_model is not None and not args.object_model.is_file():
+        parser.error("Selecciona un archivo ONNX local de YOLOX.")
     speech_engine = None
     if args.speech_engine is not None:
         if args.speech_model is None or (args.speech_engine == "whisper.cpp" and args.speech_binary is None):
@@ -713,7 +764,8 @@ def main():
         server.monitors = monitors
         try:
             server.jobs = Jobs(args.data.resolve(), parallel_jobs=args.parallel_jobs,
-                               speech_engine=speech_engine, speech_language=args.speech_language)
+                               speech_engine=speech_engine, speech_language=args.speech_language,
+                               object_model=args.object_model.resolve() if args.object_model is not None else None)
         except ValueError as error:
             parser.error(str(error))
         server.origin = f"http://127.0.0.1:{server.server_port}"

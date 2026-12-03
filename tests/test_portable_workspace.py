@@ -34,9 +34,10 @@ def short_video(path):
 
 
 @contextmanager
-def native_workspace(root):
+def native_workspace(root, *, server_args=()):
     with (root / "workspace.log").open("w+", encoding="utf-8") as log:
-        process = subprocess.Popen([sys.executable, "-m", "codehunter.web", "--port", "0", "--data", str(root / "jobs")],
+        process = subprocess.Popen([sys.executable, "-m", "codehunter.web", "--port", "0", "--data", str(root / "jobs"),
+                                    *server_args],
                                    stdout=subprocess.PIPE, stderr=log, text=True, encoding="utf-8",
                                    env={**os.environ, "PYTHONIOENCODING": "utf-8"})
         started = queue.Queue()

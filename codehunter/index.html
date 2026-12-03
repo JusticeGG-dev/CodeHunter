@@ -86,6 +86,14 @@
         <p id="search-summary"></p>
         <a href="#profiles">Configurar búsqueda</a>
       </div>
+      <label id="visual-settings">Prueba visual experimental
+        <select id="visual-mode">
+          <option value="">Desactivada</option>
+          <option id="visual-objects-mode" value="objects" disabled>Detectar objetos</option>
+          <option id="visual-reference-mode" value="reference" disabled>Buscar un fotograma parecido</option>
+        </select>
+        <small id="visual-reference-status" role="status"></small>
+      </label>
       <button type="submit" id="start">Analizar vídeo</button>
       <button type="button" id="cancel-upload" hidden>Cancelar importación</button>
       <div id="import-status" role="status"></div>
@@ -240,6 +248,12 @@
       <ul id="subtitle-list" class="job-list"></ul>
       <button type="button" id="more-subtitles" hidden>Mostrar más subtítulos</button>
     </details>
+    <details id="visual-results" hidden>
+      <summary>Observaciones visuales experimentales</summary>
+      <p id="visual-result-status" role="status"></p>
+      <ul id="visual-list" class="job-list"></ul>
+      <button type="button" id="more-visual" hidden>Mostrar más observaciones visuales</button>
+    </details>
     <div id="detections"></div>
     </div>
   </section>
@@ -252,7 +266,10 @@
     <label id="appearance-field" hidden>Aparición <select id="appearances"></select></label>
     <p id="review-meta"></p>
     <a id="full-frame" target="_blank" rel="noopener"><img id="frame" alt="Fotograma original de la detección"></a>
-    <div><button type="button" id="get-clip">Cargar fragmento</button></div>
+    <div class="options">
+      <button type="button" id="get-clip">Cargar fragmento</button>
+      <button type="button" id="use-visual-reference">Usar fotograma como referencia visual</button>
+    </div>
     <video id="clip" controls playsinline hidden></video>
     <form id="review-form">
       <label>Revisión

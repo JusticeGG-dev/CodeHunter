@@ -1,8 +1,11 @@
+import io
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+from PIL import Image
 
 from codehunter.core import scan, settings
 from codehunter.speech import SpeechSegment
@@ -29,6 +32,56 @@ def make_multimedia(root):
 
 
 class TestWorkspaceMedia(unittest.TestCase):
+    def test_visual_reference_and_optional_failure_preserve_ocr_evidence(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            source = make_multimedia(root)
+            config = settings({})
+            baseline = scan(source, root / "baseline", config, engine=VisibleCode())
+            expected = baseline["detections"][0]
+            png = (root / "baseline" / "frames" / expected["image"]).read_bytes()
+            jobs = Jobs(root / "jobs", object_model=root / "model.onnx")
+
+            def scan_test(path, output, options, progress, *, checkpoint):
+                return scan(path, output, options, progress, engine=VisibleCode(), checkpoint=checkpoint)
+
+            try:
+                previous, complete = jobs.create("Anterior", config, "done")
+                frame_path = previous / "frames" / expected["image"]
+                frame_path.parent.mkdir()
+                frame_path.write_bytes(png)
+                reference = {"visual_mode": "reference",
+                             "visual_reference": complete["id"] + "/frames/" + expected["image"]}
+                with self.assertRaisesRegex(ValueError, "descarga completa"):
+                    jobs.visual_options(reference, "stream")
+                visual = jobs.visual_options(reference, None)
+                with (patch("codehunter.web.scan", scan_test),
+                      patch("codehunter.web.YOLOXCPU", side_effect=ValueError("Modelo de prueba inválido."))):
+                    modes = (visual, jobs.visual_options({"visual_mode": "objects"}, None))
+                    results = []
+                    for option in modes:
+                        folder, job = jobs.create("Vídeo", config, "queued", visual=option)
+                        (folder / "source").write_bytes(source.read_bytes())
+                        jobs.enqueue(folder, job)
+                        status, _ = wait_for_job(lambda: jobs.status(folder), timeout=12)
+                        self.assertEqual(status["state"], "done")
+                        result = jobs.result(folder)
+                        self.assertEqual(result["decoded"], baseline["decoded"])
+                        row = result["detections"][0]
+                        self.assertEqual(row["pts"], expected["pts"])
+                        self.assertEqual((folder / "frames" / row["image"]).read_bytes(), png)
+                        results.append((folder, result["visual"]))
+                folder, report = results[0]
+                self.assertEqual(report["engine"], "image-reference")
+                match = next(row for row in report["observations"] if row["pts"] == expected["pts"])
+                with (Image.open(folder / "visual" / "frames" / match["image"]) as visual_png,
+                      Image.open(io.BytesIO(png)) as original_png):
+                    self.assertEqual(visual_png.size, original_png.size)
+                    self.assertEqual(visual_png.tobytes(), original_png.tobytes())
+                self.assertEqual(results[1][1]["state"], "failed")
+            finally:
+                jobs.shutdown()
+
     def test_job_retains_original_ocr_and_persists_optional_result(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
