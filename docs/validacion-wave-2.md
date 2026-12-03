@@ -45,3 +45,15 @@ En los mismos 18 fotogramas, Vision en modo rápido reconoció 32 de 72 aparicio
 python -m tests.benchmark_dense_engines vision-fast ./dense-fixture/dense-1080p60.mp4 ./dense-fixture/truth.json
 python -m tests.benchmark_dense_engines paddle ./dense-fixture/dense-1080p60.mp4 ./dense-fixture/truth.json
 ```
+
+## RapidOCR con ONNX Runtime en la muestra densa
+
+En un entorno virtual aislado, instala `rapidocr==3.10.0` y `onnxruntime==1.32.0` junto con las dependencias de CodeHunter. Usa los mismos archivos `dense-1080p60.mp4` y `truth.json` del control de lotes. [Instalación oficial de RapidOCR](https://rapidai.github.io/RapidOCRDocs/main/en/install_usage/rapidocr/install/)
+
+```sh
+python -m tests.benchmark_rapidocr_dense ./muestra-densa --threads 4
+```
+
+En el M5 se leyó cada uno de los seis fotogramas centrales con uno, dos y cuatro hilos de inferencia. Las tres ejecuciones coincidieron con el control PaddleOCR en PTS y hash RGB de entrada y reconocieron los 72 códigos esperados, sin códigos adicionales que cumplieran el patrón. RapidOCR midió 0,92, 1,74 y 2,22 FPS de inferencia. Con cuatro hilos el RSS pico fue de aproximadamente 1.019 MiB. El control previo de PaddleOCR con un fotograma por lote midió 0,45 FPS y 1.425 MiB.
+
+La comparación usa modelos distintos, PP-OCRv6 en RapidOCR y PP-OCRv5 en PaddleOCR. Cada configuración tuvo una ejecución y mide inferencia en los fotogramas seleccionados. Los resultados no establecen paridad en un escaneo exhaustivo largo, en otras fuentes ni en los PNG del motor. PyAV y OpenCV emitieron en macOS un aviso de clases Objective-C duplicadas en sus bibliotecas FFmpeg. Las tres ejecuciones terminaron. Antes de integrar un adaptador, conviene aislar la inferencia o verificar una combinación de bibliotecas que elimine el aviso. El candidato queda como experimento. Los 60–120 FPS siguen como objetivo de investigación. [Mediciones por fotograma](mediciones/wave-2-rapidocr-denso.json)
