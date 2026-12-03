@@ -178,6 +178,58 @@ class TestRenditionMonitor(unittest.TestCase):
                 self.assertEqual(run_monitor(url, state, batches=1, **options), 1)
                 self.assertEqual(cursors(state), {"video": 102, "audio": 701, "subtitles": 4})
 
+    def test_commits_video_prefix_and_stops_at_saved_discontinuity_after_restart(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            state = root / "monitor.sqlite3"
+            files = media_fixture(root)
+            wall = "2026-12-03T10:00:00Z"
+            for path in ("/video/video.m3u8", "/audio/audio.m3u8", "/sub/list.m3u8"):
+                files[path] = files[path].replace(b"#EXTINF", f"#EXT-X-PROGRAM-DATE-TIME:{wall}\n#EXTINF".encode(), 1)
+            video = "/video/video.m3u8"
+            original = files[video]
+            files[video] = original.replace(b"clip-01.m4s\n", b"clip-01.m4s\n#EXT-X-DISCONTINUITY\n")
+            with hls_origin(root, files) as (origin, root_url):
+                url, options = monitor_args(root_url)
+                self.assertEqual(run_monitor(url, state, batches=1, **{**options, "batch_segments": 4}), 1)
+                self.assertEqual(cursors(state), {"video": 102, "audio": 701, "subtitles": 4})
+                event, = list_events(state)
+                self.assertEqual((event["decoded_frames"], event["segments"], event["closed"]), (60, 2, False))
+                files[video] = original  # Restart with a manifest that omitted the observed boundary.
+                with self.assertRaises(HLSError) as error:
+                    run_monitor(url, state, batches=1, **options)
+                self.assertEqual(error.exception.code, "hls_discontinuity")
+                self.assertEqual(cursors(state), {"video": 102, "audio": 701, "subtitles": 4})
+                self.assertEqual(list_events(state), [event])
+                self.assertEqual(origin.requests["/video/clip-02.m4s"], 0)
+
+    def test_finishes_partial_batch_when_video_discontinuity_arrives_while_polling(self):
+        class PublishingOrigin(SegmentOrigin):
+            def do_GET(self):
+                if self.path == "/video/video.m3u8" and self.server.requests[self.path] == 1:
+                    self.server.media[self.path] = self.server.next_video_playlist
+                super().do_GET()
+
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            state = root / "monitor.sqlite3"
+            files = media_fixture(root)
+            wall = "2026-12-03T10:00:00Z"
+            for path in ("/video/video.m3u8", "/audio/audio.m3u8", "/sub/list.m3u8"):
+                files[path] = files[path].replace(b"#EXTINF", f"#EXT-X-PROGRAM-DATE-TIME:{wall}\n#EXTINF".encode(), 1)
+            video = "/video/video.m3u8"
+            updated = files[video].replace(b"clip-01.m4s\n", b"clip-01.m4s\n#EXT-X-DISCONTINUITY\n")
+            files[video] = files[video].split(b"clip-00.m4s\n", 1)[0] + b"clip-00.m4s\n"
+            files[video] = files[video].replace(b"#EXT-X-PLAYLIST-TYPE:VOD\n", b"")
+            with hls_origin(root, files, PublishingOrigin) as (origin, root_url):
+                origin.next_video_playlist = updated.replace(b"#EXT-X-PLAYLIST-TYPE:VOD\n", b"")
+                url, options = monitor_args(root_url)
+                self.assertEqual(run_monitor(url, state, batches=1, **{**options, "batch_segments": 4}), 1)
+                self.assertEqual(origin.requests["/video/video.m3u8"], 2)
+                self.assertEqual(origin.requests["/video/clip-02.m4s"], 0)
+                event, = list_events(state)
+                self.assertEqual((event["decoded_frames"], event["start_sequence"], event["next_sequence"]), (60, 100, 102))
+
     def test_webvtt_wrap_preserves_local_pts_and_resolves_expected_epoch(self):
         data = caption("00:00:00.750 --> 00:00:01.250\nReloj\n", MPEG_WRAP - MPEG_RATE // 2)
         start = Fraction(MPEG_WRAP, MPEG_RATE)
