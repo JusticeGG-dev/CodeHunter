@@ -63,7 +63,7 @@ class AnalysisAccess:
             # Retain this reservation if the transport fails after submission.
             self.remaining -= 1
         identifier = self.client.import_url(self.sources[source_id], authorized=True, acquisition="stream",
-                                            source_type="direct", engines=engine)
+                                            source_type="direct", same_origin=True, engines=engine)
         with self.lock:
             self.jobs.add(identifier)
         return {"job_id": identifier}

@@ -2,6 +2,7 @@
 import json
 import os
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
@@ -13,7 +14,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from codehunter.hls import HLSError
-from codehunter.hls_monitor import list_events, monitor_summary, run_monitor
+from codehunter.hls_monitor import list_events, monitor_store, monitor_summary, run_monitor
 from codehunter.hls_renditions import MPEG_RATE, MPEG_WRAP, read_cues
 from tests.test_hls import SegmentOrigin, create_vod, hls_origin
 
@@ -72,6 +73,18 @@ class InterruptibleOrigin(SegmentOrigin):
 
 
 class TestRenditionMonitor(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "POSIX file modes")
+    def test_monitor_state_is_private_on_create_and_reopen(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / "monitor.sqlite3"
+            with monitor_store(path) as db, db:
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode) & 0o077, 0)
+                db.execute("INSERT INTO events(payload) VALUES (?)", ('{"value": "fixture"}',))
+            path.chmod(0o644)
+            with monitor_store(path):
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+            self.assertEqual(list_events(path), [{"event_id": 1, "value": "fixture"}])
+
     def test_decodes_unaligned_sequences_and_deduplicates_crossing_cues_after_reopen(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)

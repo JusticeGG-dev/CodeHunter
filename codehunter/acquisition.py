@@ -47,7 +47,7 @@ class HTTPSRedirects(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         url = https_url(newurl)
         if self.allowed_origin is not None and https_origin(url) != self.allowed_origin:
-            raise SourceError("La redirección del segmento sale del origen HTTPS de la lista HLS.")
+            raise SourceError("La redirección sale del origen HTTPS autorizado.")
         return super().redirect_request(req, fp, code, msg, headers, url)
 
 

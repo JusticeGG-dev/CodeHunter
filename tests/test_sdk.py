@@ -10,6 +10,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
+from codehunter.acquisition import HTTPSMedia
 from codehunter.core import scan
 from codehunter.hls_monitor import run_monitor
 from codehunter.sdk import Client, WorkspaceError
@@ -123,6 +124,22 @@ class TestWorkspaceSDK(unittest.TestCase):
                     result = client.get_results(job)
             self.assertEqual(result["metrics"]["retained_source_bytes"], 0)
             self.assertFalse((root / "jobs" / job / "source").exists())
+
+    def test_same_origin_job_passes_approved_origin_and_requires_direct_source(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            with fixture_origin(root, {"/video.mp4": VIDEO.read_bytes()}) as (origin, cert):
+                with patch.dict(os.environ, SSL_CERT_FILE=str(cert)), workspace(root) as app:
+                    with patch("codehunter.web.HTTPSMedia", wraps=HTTPSMedia) as media:
+                        client = Client(app)
+                        url = f"https://localhost:{origin.server_port}/video.mp4"
+                        with self.assertRaises(WorkspaceError) as error:
+                            client.import_url(url, authorized=True, same_origin=True, source_type="page")
+                        self.assertEqual(error.exception.status, 400)
+                        self.assertEqual(client.list_jobs(), [])
+                        job = client.import_url(url, authorized=True, same_origin=True)
+                        self.assertEqual(list(client.watch(job, interval=0.1, deadline_seconds=12))[-1]["state"], "done")
+                        self.assertEqual(media.call_args.kwargs["allowed_origin"], ("localhost", origin.server_port))
 
     def test_event_cursor_replays_persisted_transitions_after_restart(self):
         with tempfile.TemporaryDirectory() as name:

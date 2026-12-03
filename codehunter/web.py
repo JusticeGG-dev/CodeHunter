@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from . import __version__
-from .acquisition import MAX_SOURCE, Cancelled, HTTPSMedia, download, https_url, resolve_page
+from .acquisition import MAX_SOURCE, Cancelled, HTTPSMedia, download, https_origin, https_url, resolve_page
 from .core import default_registry, scan, settings
 from .decoding import FORMATS, DecodeError
 from .evidence_lock import lock_workspace
@@ -160,19 +160,19 @@ class Jobs:
             if path.is_dir():
                 shutil.rmtree(path)
 
-    def enqueue(self, directory, job, url=None, source_type="direct"):
+    def enqueue(self, directory, job, url=None, source_type="direct", *, allowed_origin=None):
         with self.lifecycle:
             if self.stopping:
                 self.cancel_waiting(directory, job)
                 return
-            self.pending[job["id"]] = (directory, job, url, source_type, time.monotonic())
+            self.pending[job["id"]] = (directory, job, url, source_type, time.monotonic(), allowed_origin)
             self.dispatch()
 
     def dispatch(self):
         """Admit jobs in arrival order while holding the lifecycle lock."""
         while self.pending and not self.stopping and len(self.active) < self.parallel_jobs:
             job_id = next(iter(self.pending))
-            directory, job, url, source_type, queued_at = self.pending[job_id]
+            directory, job, url, source_type, queued_at, allowed_origin = self.pending[job_id]
             config = job["config"]
             exclusive = (config["engines"] != ["vision"] or config["workers"] != 1 or
                          "speech" in config.get("modalities", ()) or bool(job.get("visual")))
@@ -181,7 +181,8 @@ class Jobs:
             del self.pending[job_id]
             event = threading.Event()
             self.active[job_id] = (event, exclusive)
-            self.executor.submit(self.run, directory, job, event, url, source_type, queued_at)
+            self.executor.submit(self.run, directory, job, event, url, source_type, queued_at,
+                                 allowed_origin=allowed_origin)
 
     def status(self, directory):
         with self.lifecycle:
@@ -219,7 +220,7 @@ class Jobs:
         self.executor.shutdown(wait=True)
         self.lock_file.close()
 
-    def run(self, directory, job, event, url, source_type, queued_at):
+    def run(self, directory, job, event, url, source_type, queued_at, *, allowed_origin=None):
         source = directory / "source"
         partial = directory / "source.part"
         media = None
@@ -256,7 +257,7 @@ class Jobs:
                     url, supplied = resolve_page(url, checkpoint)
                     headers.update(supplied)
                 self.update(directory, job, state="streaming" if streaming else "downloading")
-                with HTTPSMedia(url, headers, checkpoint, streaming=streaming) as response:
+                with HTTPSMedia(url, headers, checkpoint, streaming=streaming, allowed_origin=allowed_origin) as response:
                     media = response
                     if is_hls(response):
                         if not streaming:
@@ -616,7 +617,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.upload(request)
             elif request.path == "/search/reference":
                 self.reference(request)
-            elif request.path == "/jobs/url":
+            elif request.path in ("/jobs/url", "/jobs/url/same-origin"):
                 body = self.json_body()
                 if body.get("authorized") is not True:
                     raise ValueError("Confirma que tienes permiso para acceder al vídeo y analizarlo.")
@@ -627,11 +628,16 @@ class Handler(BaseHTTPRequestHandler):
                 source_type = body.get("source_type", "direct")
                 if acquisition not in ("stream", "download") or source_type not in ("direct", "page"):
                     raise ValueError("Tipo de enlace o modo de adquisición inválido.")
+                allowed_origin = None
+                if request.path == "/jobs/url/same-origin":
+                    if source_type != "direct":
+                        raise ValueError("El acceso limitado al origen requiere un enlace directo.")
+                    allowed_origin = https_origin(url)
                 if source_type == "page" or info.query:
                     name = info.hostname
                 visual = self.jobs.visual_options(body, acquisition)
                 directory, job = self.jobs.create(name[:240], settings(body), "queued", acquisition, visual=visual)
-                self.jobs.enqueue(directory, job, url, source_type)
+                self.jobs.enqueue(directory, job, url, source_type, allowed_origin=allowed_origin)
                 self.json({"id": job["id"]}, 202)
             elif (match := JOB_PATH.fullmatch(request.path)) and match[2] == "cancel":
                 self.json({"state": self.jobs.cancel(self.jobs.root / match[1])})
