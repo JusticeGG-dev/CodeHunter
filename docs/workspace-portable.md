@@ -55,11 +55,11 @@ Para actualizar, cierra Workspace y conserva el entorno Python anterior y una co
 Si tienes el wheel del candidato y su archivo de hashes, comprueba el SHA-256 antes de instalarlo. Crea un entorno nuevo como en los ejemplos anteriores. Ejecuta los comandos con el Python de ese entorno.
 
 ```sh
-python -m pip install bythron_codehunter-0.4.0a1-py3-none-any.whl
+python -m pip install bythron_codehunter-0.4.0a2-py3-none-any.whl
 python -m pip check
 python -m codehunter.web
 ```
 
-En Ubuntu o Windows, instala el extra con `python -m pip install "bythron_codehunter-0.4.0a1-py3-none-any.whl[paddle]"`. Para usar MCP, añade el extra `mcp`. Importa un clip corto y confirma en Historial el motor efectivo y la evidencia original antes de migrar tus datos.
+En Ubuntu o Windows, instala el extra con `python -m pip install "bythron_codehunter-0.4.0a2-py3-none-any.whl[paddle]"`. Para usar MCP, añade el extra `mcp`. Importa un clip corto y confirma en Historial el motor efectivo y la evidencia original antes de migrar tus datos.
 
 Los subtítulos sincronizados están disponibles en el reproductor para vídeos compatibles que se analizaron con **Leer subtítulos de texto**. Usa el selector de subtítulos del reproductor o la preferencia en Ajustes. En archivos sin subtítulos de texto compatibles y trabajos en streaming sin copia local, consulta las evidencias del análisis.

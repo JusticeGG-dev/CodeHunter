@@ -10,7 +10,7 @@ from PIL import Image
 from codehunter.core import scan, settings
 from codehunter.speech import SpeechSegment
 from codehunter.web import Jobs
-from codehunter.workspace_media import observe_workspace
+from codehunter.workspace_media import observe_workspace, playback_caption_tracks, playback_captions
 from tests.job_wait import wait_for_job
 
 
@@ -32,6 +32,22 @@ def make_multimedia(root):
 
 
 class TestWorkspaceMedia(unittest.TestCase):
+    def test_playback_caps_preroll_and_projects_legacy_cues_without_mutation(self):
+        cues = [
+            {"stream_index": 1, "pts": -1, "time_base": "1/4", "duration": 3,
+             "display_start_ms": 0, "display_end_ms": 750, "start_ms": 20, "end_ms": 770, "text": "Inicio"},
+            {"stream_index": 1, "pts": -6, "time_base": "1/4", "duration": 3, "text": "Fuera"},
+            {"stream_index": 2, "start_ms": 100, "end_ms": 500, "timeline_origin": "5/4", "text": "Anterior"},
+            {"stream_index": 3, "start_ms": 200, "end_ms": 900, "text": "Sin origen"},
+        ]
+        before = [cue.copy() for cue in cues]
+        tracks = playback_caption_tracks({"subtitles": {"state": "done", "cues": cues}})
+        self.assertIn("00:00:00.000 --> 00:00:00.500\nInicio", playback_captions(tracks, 1))
+        self.assertNotIn("Fuera", playback_captions(tracks, 1))
+        self.assertIn("00:00:01.350 --> 00:00:01.750\nAnterior", playback_captions(tracks, 2))
+        self.assertIn("00:00:00.200 --> 00:00:00.900\nSin origen", playback_captions(tracks, 3))
+        self.assertEqual(cues, before)
+
     def test_visual_reference_and_optional_failure_preserve_ocr_evidence(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)

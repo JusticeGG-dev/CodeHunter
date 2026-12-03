@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.0 Alpha 2 · candidato correctivo
+
+- El reproductor sincroniza WebVTT y los saltos con la presentación del MP4, incluidos desplazamientos y listas de edición. Los trabajos anteriores se pueden abrir con sus PTS, resultados y PNG originales.
+- En POSIX, el notificador restringe a su propietario el acceso a la base SQLite de entrega y a sus archivos auxiliares, también al reabrir una base existente.
+- La guía HLS confirma la disponibilidad optativa de avisos HTTPS para destinos autorizados. El chat sigue en validación experimental.
+
 ## v0.4.0 Alpha 1 · candidato
 
 ### Workspace

@@ -179,6 +179,103 @@ class TestPortableWorkspace(unittest.TestCase):
                     page.wait_for_function("""() => document.querySelector('#source-player')
                         .textTracks[0].activeCues.length === 0""")
 
+    @unittest.skipUnless(os.environ.get("CODEHUNTER_TEST_NATIVE_BROWSER") == "1", "requires Chrome and Playwright")
+    def test_mp4_caption_clocks_and_seek_on_retained_jobs(self):
+        from playwright.sync_api import expect, sync_playwright
+        from codehunter.sdk import Client
+        from tests.test_sdk import workspace
+
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            a, b = root / "a.srt", root / "b.srt"
+            a.write_text("1\n00:00:00,400 --> 00:00:01,100\nCafé verde\n", encoding="utf-8")
+            b.write_text("1\n00:00:00,750 --> 00:00:01,300\nAmber\n", encoding="utf-8")
+            cases = {
+                "zero": ("0", [(0.4, 1.1, "Café verde")]),
+                "positive": ("2", [(2.4, 3.1, "Café verde")]),
+                "negative": ("-0.25", [(0.15, 0.85, "Café verde")]),
+                "edit-and-tracks": ("1.25", [(2.35, 3.05, "Café verde"), (3.1, 3.65, "Amber")]),
+            }
+            jobs = {}
+            with workspace(root) as origin:
+                client = Client(origin)
+                for case, (offset, _) in cases.items():
+                    source = root / f"{case}.mp4"
+                    cmd = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=24:d=3"]
+                    if case == "edit-and-tracks":
+                        cmd += ["-itsoffset", "0.125", "-f", "lavfi", "-i", "sine=d=3",
+                                "-itsoffset", "0.7", "-i", str(a), "-itsoffset", "1.1", "-i", str(b),
+                                "-map", "0:v", "-map", "1:a", "-map", "2:s", "-map", "3:s", "-c:a", "aac"]
+                    else:
+                        cmd += ["-i", str(a)]
+                    cmd += ["-c:v", "libx264", "-c:s", "mov_text", "-output_ts_offset", offset,
+                            "-avoid_negative_ts", "disabled", "-use_editlist", "1", str(source)]
+                    subprocess.run(cmd, check=True, capture_output=True)
+                    self.assertIn(b"elst", source.read_bytes())
+                    if case == "edit-and-tracks":
+                        with av.open(str(source)) as edited, av.open(str(source), options={"ignore_editlist": "1"}) as raw:
+                            video, audio = edited.streams.video[0], edited.streams.audio[0]
+                            unedited = raw.streams.video[0]
+                            self.assertLess(video.start_time * video.time_base, audio.start_time * audio.time_base)
+                            self.assertNotEqual(video.start_time * video.time_base, unedited.start_time * unedited.time_base)
+                    job = client.upload(source, modalities=["subtitles"],
+                                        kind="intelligent", profile={"description": "Busca café"})
+                    self.assertEqual(list(client.watch(job, interval=0.1, deadline_seconds=12))[-1]["state"], "done")
+                    jobs[case] = job
+            # The stored result has the Alpha 1 schema. Captions are an HTTP projection only.
+            raw_results = {job: (root / "jobs" / job / "result.json").read_bytes() for job in jobs.values()}
+            self.assertTrue(all(b"playback_caption_tracks" not in stored for stored in raw_results.values()))
+            evidence = {image: image.read_bytes() for job in jobs.values()
+                        for image in (root / "jobs" / job / "frames").glob("*.png")}
+            self.assertTrue(evidence)
+            edited = json.loads(raw_results[jobs["edit-and-tracks"]])
+            self.assertEqual(edited["timeline_origin"], "5/4")
+            self.assertEqual([cue["start_ms"] for cue in edited["multimodal"]["subtitles"]["cues"]], [1100, 1850])
+            with workspace(root) as origin, sync_playwright() as pw:
+                with pw.chromium.launch(channel="chrome") as browser:
+                    page = browser.new_page(viewport={"width": 390, "height": 844})
+                    page.goto(origin + "/#settings")
+                    page.get_by_label("Mostrar subtítulos", exact=False).check()
+                    for case, (_, intervals) in cases.items():
+                        with self.subTest(case=case):
+                            page.get_by_role("link", name="Historial").click()
+                            page.get_by_role("button", name=f"{case}.mp4", exact=True).click()
+                            player = page.locator("#source-player")
+                            expect(player.locator("track")).to_have_count(len(intervals))
+                            for index, (start, end, text) in enumerate(intervals):
+                                player.evaluate("""(video, active) => {
+                                    Array.from(video.textTracks).forEach((track, i) => {
+                                        track.mode = i === active ? 'showing' : 'disabled';
+                                    });
+                                }""", index)
+                                page.wait_for_function(
+                                    """index => document.querySelector('#source-player')
+                                        .textTracks[index]?.cues?.length === 1""", arg=index)
+                                cue = player.evaluate("""(video, index) => {
+                                    const cue = video.textTracks[index].cues[0];
+                                    return [cue.startTime, cue.endTime, cue.text];
+                                }""", index)
+                                self.assertEqual(cue, [start, end, text])
+                                middle = (start + end) / 2
+                                for instant, expected in ((start - 0.05, ""), (middle, text), (end + 0.1, ""), (middle, text)):
+                                    player.evaluate("(video, instant) => { video.currentTime = instant; }", instant)
+                                    page.wait_for_function("""([index, instant, text]) => {
+                                        const video = document.querySelector('#source-player');
+                                        return !video.seeking && video.readyState >= 2 &&
+                                            Math.abs(video.currentTime - instant) < .02 &&
+                                            (video.textTracks[index].activeCues[0]?.text || '') === text;
+                                    }""", arg=[index, instant, expected])
+                            if case == "positive":
+                                marker = page.locator("#timeline button").first
+                                marker.press("Enter")
+                                page.wait_for_function("""() => {
+                                    const video = document.querySelector('#source-player');
+                                    return !video.seeking && Math.abs(video.currentTime - 2) < .02;
+                                }""")
+                            stored = root / "jobs" / jobs[case] / "result.json"
+                            self.assertEqual(stored.read_bytes(), raw_results[jobs[case]])
+            self.assertEqual({image: image.read_bytes() for image in evidence}, evidence)
+
     def test_existing_workspace_lock_blocks_second_writer_and_reopens(self):
         with tempfile.TemporaryDirectory() as name:
             directory = Path(name)

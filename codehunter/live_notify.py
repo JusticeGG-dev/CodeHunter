@@ -5,6 +5,7 @@ import http.client
 import json
 import os
 import sqlite3
+import stat
 import time
 import urllib.error
 import urllib.request
@@ -79,6 +80,32 @@ def latency(event):
     return metrics
 
 
+def protect_delivery_state(path):
+    """Establish private database permissions before SQLite reads or creates sidecars."""
+    try:
+        os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+    except FileExistsError:
+        pass
+    if os.name != "posix":
+        return
+    for suffix in ("", "-journal", "-wal", "-shm"):
+        entry = path.with_name(path.name + suffix)
+        try:
+            descriptor = os.open(entry, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        except FileNotFoundError:
+            if suffix:
+                continue
+            raise
+        try:
+            metadata = os.fstat(descriptor)
+            if not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != os.geteuid():
+                raise ValueError("El estado de avisos y sus archivos auxiliares deben pertenecer al usuario actual.")
+            if metadata.st_mode & 0o077:
+                os.fchmod(descriptor, metadata.st_mode & 0o700)
+        finally:
+            os.close(descriptor)
+
+
 def run_notifications(source, state, endpoint, *, authorized=False, token=None, limit=None,
                       checkpoint=lambda: None, on_delivery=lambda event: None):
     """Advance the private delivery cursor only after an acknowledgement."""
@@ -105,6 +132,7 @@ def run_notifications(source, state, endpoint, *, authorized=False, token=None, 
     except BlockingIOError:
         raise ValueError("Otro proceso de avisos usa este estado.") from None
     try:
+        protect_delivery_state(state)
         with closing(sqlite3.connect(state)) as db:
             db.execute("CREATE TABLE IF NOT EXISTS subscriber (id INTEGER PRIMARY KEY CHECK(id = 1), "
                        "fingerprint TEXT NOT NULL, namespace TEXT NOT NULL, cursor INTEGER NOT NULL)")

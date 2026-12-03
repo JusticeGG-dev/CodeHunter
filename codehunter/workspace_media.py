@@ -1,5 +1,6 @@
 """Collect optional, bounded observations for a completed local OCR pass."""
 from bisect import bisect_left
+from fractions import Fraction
 from html import escape
 
 import av
@@ -8,7 +9,7 @@ from .audio import decode_audio
 from .multimodal import search_text_observations
 from .search import RulesClassifier, SearchProfile, example_pattern, rank_text
 from .speech import transcribe_recording
-from .subtitles import extract_subtitles
+from .subtitles import extract_subtitles, presentation_interval
 
 
 SUBTITLE_COUNT_LIMIT = 12_000
@@ -67,32 +68,50 @@ def subtitle_summary(source, result, profile, checkpoint):
 
 
 
-def playback_captions(observations, stream_index):
-    """Render one stored subtitle stream as text cues on the player's timeline."""
+def playback_caption_tracks(observations):
+    """Project stored cues onto the MP4 presentation timeline without changing analysis data."""
+    subtitles = observations.get("subtitles", {})
+    tracks = {}
+    if subtitles.get("state") != "done":
+        return tracks
+    for cue in subtitles["cues"]:
+        if cue.get("pts") is not None and cue.get("time_base"):
+            start, end = presentation_interval(cue["pts"], Fraction(cue["time_base"]),
+                                               cue.get("duration"), cue.get("display_start_ms", 0),
+                                               cue.get("display_end_ms"))
+            if start is None or end is None:
+                continue
+            start, end = round(start * 1000), round(end * 1000)
+        else:
+            start, end = cue.get("start_ms"), cue.get("end_ms")
+            if type(start) is not int or type(end) is not int:
+                continue
+            offset = round(Fraction(cue.get("timeline_origin") or 0) * 1000)
+            start, end = start + offset, end + offset
+        start = max(start, 0)
+        if end <= start or not cue["text"].strip():
+            continue
+        track = tracks.setdefault(cue["stream_index"], {"language": cue.get("language"), "cues": []})
+        track["cues"].append((start, end, cue["text"]))
+    return tracks
+
+
+def playback_captions(tracks, stream_index):
+    """Render a single projected track as plain WebVTT cues."""
     def stamp(milliseconds):
         seconds, fraction = divmod(milliseconds, 1000)
         minutes, seconds = divmod(seconds, 60)
         hours, minutes = divmod(minutes, 60)
         return f"{hours:02}:{minutes:02}:{seconds:02}.{fraction:03}"
 
-    subtitles = observations.get("subtitles", {})
-    cues = []
-    if subtitles.get("state") == "done":
-        for cue in subtitles["cues"]:
-            start, end = cue.get("start_ms"), cue.get("end_ms")
-            if cue["stream_index"] != stream_index or type(start) is not int or type(end) is not int:
-                continue
-            start = max(start, 0)
-            if end <= start:
-                continue
-            lines = [escape(line, quote=False) for line in cue["text"].splitlines() if line.strip()]
-            if lines:
-                cues.append((start, end, "\n".join(lines)))
-    if not cues:
+    if stream_index not in tracks:
         raise FileNotFoundError
-    return "WEBVTT\n\n" + "\n\n".join(
-        f"{stamp(start)} --> {stamp(end)}\n{text}" for start, end, text in sorted(cues)
-    ) + "\n"
+    cues = []
+    for start, end, text in sorted(tracks[stream_index]["cues"]):
+        lines = [escape(line, quote=False) for line in text.splitlines() if line.strip()]
+        cues.append(f"{stamp(start)} --> {stamp(end)}\n" + "\n".join(lines))
+    return "WEBVTT\n\n" + "\n\n".join(cues) + "\n"
+
 
 def speech_summary(source, result, subtitles, config, engine, language, checkpoint):
     speech = transcribe_recording(source, engine, language=language, checkpoint=checkpoint)
