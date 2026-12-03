@@ -1,12 +1,14 @@
 import json
+import os
 import sqlite3
+import stat
 import tempfile
 import unittest
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-from codehunter.hls_monitor import list_events, run_monitor
+from codehunter.hls_monitor import list_events, monitor_store, run_monitor
 from codehunter.live_notify import run_notifications
 from tests.test_hls import SegmentOrigin, create_vod, hls_origin
 from tests.test_hls_live import snapshot
@@ -36,6 +38,41 @@ class WebhookOrigin(SegmentOrigin):
 
 
 class TestLiveNotify(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "POSIX file modes")
+    def test_delivery_state_is_private_on_create_and_reopen_with_sqlite_sidecars(self):
+        def mode(path):
+            return stat.S_IMODE(path.stat().st_mode)
+
+        previous_umask = os.umask(0o022)
+        try:
+            for journal in ("PERSIST", "WAL"):
+                with self.subTest(journal=journal), tempfile.TemporaryDirectory() as name:
+                    root = Path(name)
+                    source, state = root / "monitor.sqlite3", root / "notify.sqlite3"
+                    with monitor_store(source) as db, db:
+                        db.execute("INSERT INTO source VALUES (1, 'fixture', '7', 1)")
+                    endpoint = "https://localhost/unused-fixture"
+                    self.assertEqual(run_notifications(source, state, endpoint, authorized=True), 0)
+                    self.assertEqual(mode(state), 0o600)
+                    with closing(sqlite3.connect(state)) as connection:
+                        self.assertEqual(connection.execute(f"PRAGMA journal_mode={journal}").fetchone()[0],
+                                         journal.lower())
+                        with connection:
+                            connection.execute("UPDATE subscriber SET cursor = 7")
+                        stored = connection.execute("SELECT * FROM subscriber").fetchone()
+                        suffixes = ("-journal",) if journal == "PERSIST" else ("-wal", "-shm")
+                        sidecars = [state.with_name(state.name + suffix) for suffix in suffixes]
+                        with self.subTest(phase="created"):
+                            self.assertEqual([mode(sidecar) for sidecar in sidecars], [0o600] * len(sidecars))
+                        for file in [state, *sidecars]:
+                            file.chmod(0o644)
+                        self.assertEqual(run_notifications(source, state, endpoint, authorized=True), 0)
+                        with self.subTest(phase="reopened"):
+                            self.assertEqual([mode(file) for file in [state, *sidecars]], [0o600] * (1 + len(sidecars)))
+                        self.assertEqual(connection.execute("SELECT * FROM subscriber").fetchone(), stored)
+        finally:
+            os.umask(previous_umask)
+
     def test_https_redelivery_reuses_identity_and_resumes_after_receiver_failure(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
