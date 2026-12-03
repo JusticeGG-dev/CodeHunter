@@ -13,6 +13,8 @@ on:
       - "codehunter/hls_live.py"
       - "codehunter/hls_monitor.py"
       - "codehunter/hls_renditions.py"
+      - "codehunter/live_recognition.py"
+      - "codehunter/speech.py"
       - "codehunter/live_tracks.py"
       - "codehunter/results.py"
       - "codehunter/scan.py"
@@ -20,6 +22,7 @@ on:
       - "tests/test_hls_live.py"
       - "tests/test_live_tracks.py"
       - "tests/test_hls_renditions.py"
+      - "tests/test_live_recognition.py"
       - "tests/test_portable_evidence.py"
   workflow_dispatch:
 
@@ -47,4 +50,4 @@ jobs:
           mkdir -p "$RUNNER_TEMP/fixture-tools"
           ln -s "$(python -c 'from imageio_ffmpeg import get_ffmpeg_exe; print(get_ffmpeg_exe())')" "$RUNNER_TEMP/fixture-tools/ffmpeg"
           printf '%s\n' "$RUNNER_TEMP/fixture-tools" >> "$GITHUB_PATH"
-      - run: python -m unittest -v tests.test_live_tracks tests.test_hls_renditions
+      - run: python -m unittest -v tests.test_live_tracks tests.test_hls_renditions tests.test_live_recognition
