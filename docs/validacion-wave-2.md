@@ -57,3 +57,13 @@ python -m tests.benchmark_rapidocr_dense ./muestra-densa --threads 4
 En el M5 se leyó cada uno de los seis fotogramas centrales con uno, dos y cuatro hilos de inferencia. Las tres ejecuciones coincidieron con el control PaddleOCR en PTS y hash RGB de entrada y reconocieron los 72 códigos esperados, sin códigos adicionales que cumplieran el patrón. RapidOCR midió 0,92, 1,74 y 2,22 FPS de inferencia. Con cuatro hilos el RSS pico fue de aproximadamente 1.019 MiB. El control previo de PaddleOCR con un fotograma por lote midió 0,45 FPS y 1.425 MiB.
 
 La comparación usa modelos distintos, PP-OCRv6 en RapidOCR y PP-OCRv5 en PaddleOCR. Cada configuración tuvo una ejecución y mide inferencia en los fotogramas seleccionados. Los resultados no establecen paridad en un escaneo exhaustivo largo, en otras fuentes ni en los PNG del motor. PyAV y OpenCV emitieron en macOS un aviso de clases Objective-C duplicadas en sus bibliotecas FFmpeg. Las tres ejecuciones terminaron. Antes de integrar un adaptador, conviene aislar la inferencia o verificar una combinación de bibliotecas que elimine el aviso. El candidato queda como experimento. Los 60–120 FPS siguen como objetivo de investigación. [Mediciones por fotograma](mediciones/wave-2-rapidocr-denso.json)
+
+### Recorrido exhaustivo con procesos aislados
+
+```sh
+python -m tests.benchmark_rapidocr_exhaustivo ./dense-fixture
+```
+
+PyAV decodificó los 360 fotogramas originales del clip de seis segundos y pasó cada imagen RGB y su PTS a un proceso dedicado a RapidOCR. La tubería no guardó fotogramas en disco. En el M5, con cuatro hilos, el recorrido recuperó las 72 apariciones y los 4.320 pares de fotograma y código anotados, con cero omisiones y cero coincidencias adicionales del patrón. Los seis fotogramas de control conservaron PTS y hash RGB. Los procesos separados completaron el ensayo sin el aviso de clases Objective-C duplicadas.
+
+Se midieron 1,71 FPS de inferencia y 1,67 FPS desde decodificación hasta fin de resultados, en 215,36 s. El RSS pico fue de aproximadamente 934 MiB para el proceso OCR y 87 MiB para el decodificador, medidos por separado. El resultado amplía la cobertura del mismo clip denso y deja pendiente un corpus mayor. El motor y la configuración estables se conservan. [Mediciones por fotograma](mediciones/wave-2-rapidocr-exhaustivo.json)
