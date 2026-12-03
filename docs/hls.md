@@ -97,3 +97,16 @@ En el monitor de listas separadas puedes añadir `--ocr-engine vision` en macOS 
 El OCR recorre cada fotograma original adquirido y guarda texto, confianza y PTS. La voz usa ventanas monofónicas de 1 a 30 segundos, cinco por defecto, con la posición PTS original del primer sample. Las hipótesis de voz están marcadas como estimadas, recortadas o fuera del audio según sus intervalos. Cada lote se confirma después de completar las observaciones presentes. Si supera 4.096 filas o 256 KiB de texto, se detiene en el cursor anterior. Un lote más pequeño reduce la presión de memoria y almacenamiento. Los trabajos guardados siguen ofreciendo PNG de evidencia. Las observaciones de este monitor conservan el PTS y el texto.
 
 Los modelos se midieron en una muestra propia de 5 s servida por HTTPS local. PaddleOCR recuperó el código esperado en los 20 fotogramas. Whisper.cpp transcribió la frase esperada, estimó siete segundos para una ventana de cinco y generó un rótulo extra en la cola de 120 ms. La muestra comprueba el recorrido local de ambos motores. Las marcas de voz por palabra, la calidad entre ventanas, el tiempo real sostenido y la precisión en fuentes externas requieren una campaña anotada. Las ventanas se cierran dentro del lote y no conservan PCM entre confirmaciones.
+
+## Avisos HTTPS opcionales
+
+```sh
+python -m codehunter.live_notify ./monitor.sqlite3 ./avisos.sqlite3 \
+  'https://destino-autorizado.example/avisos' --authorized
+```
+
+El lector de avisos es un proceso local opcional. Envía al destino HTTPS configurado un identificador de evento, el recuento de segmentos y fotogramas, el próximo cursor de vídeo y el estado de cierre. Usa un registro de entrega separado y transmite por orden. Si el destino requiere autenticación, configura `CODEHUNTER_WEBHOOK_TOKEN` en el entorno local. El lector rechaza redirecciones y no transmite URLs de medios, texto reconocido ni evidencias.
+
+El destino debe deduplicar usando `Idempotency-Key`. Si acepta el evento y se pierde la respuesta, el próximo intento conserva la clave. Solo un HTTP 2xx permite avanzar el cursor. Una respuesta temporal o un corte se reintenta hasta tres veces por ejecución. Un fallo sin resolver conserva el cursor para la próxima ejecución. Una pérdida de historial detiene la entrega. `--limit` permite acotar un control.
+
+La salida local registra la latencia desde el inicio del lote hasta el HTTP 2xx y desde que el lote quedó listo hasta el mismo acuse. Si la lista trae una fecha UTC válida, también informa el tiempo según ese reloj declarado. Ese valor depende de la calibración de la fuente. Las medidas corresponden al acuse HTTP. El tiempo de ejecución de una acción en el receptor requiere una medición en ese destino.
