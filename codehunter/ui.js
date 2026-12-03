@@ -12,6 +12,7 @@ const reasons = {
   example: "coincide con un ejemplo", format: "formato parecido al ejemplo",
   code_shape: "parece un código", description: "contiene palabras de la descripción",
   context: "contiene palabras de la descripción en la misma línea OCR",
+  negative_context: "la línea contiene una frase que baja la prioridad",
 };
 let subtitlePage = [];
 let speechPage = [];
@@ -617,11 +618,15 @@ function showAppearance(row) {
   $("get-clip").disabled = false;
 }
 
+function profileLines(id) {
+  return [...new Set($(id).value.split(/\r?\n/).map((text) => text.trim()).filter(Boolean))];
+}
+
 function readProfile() {
-  return {
-    description: $("description").value.trim(),
-    examples: [...new Set($("examples").value.split(/\r?\n/).map((text) => text.trim()).filter(Boolean))],
-  };
+  const profile = {description: $("description").value.trim(), examples: profileLines("examples")};
+  const negative = profileLines("negative-context");
+  if (negative.length) profile.negative_context = negative;
+  return profile;
 }
 
 function checkProfile(profile) {
@@ -630,6 +635,10 @@ function checkProfile(profile) {
   }
   if (profile.examples.length > 12 || profile.examples.some((text) => Array.from(text).length > 80)) {
     throw Error("Usa hasta 12 ejemplos de hasta 80 caracteres cada uno.");
+  }
+  const negative = profile.negative_context || [];
+  if (negative.length > 8 || negative.some((text) => Array.from(text).length > 64)) {
+    throw Error("Usa hasta 8 frases de contexto negativo de hasta 64 caracteres.");
   }
   return profile;
 }
@@ -655,6 +664,7 @@ $("search-profiles").addEventListener("change", () => {
   $("profile-name").value = entry.name;
   $("description").value = entry.profile.description;
   $("examples").value = entry.profile.examples.join("\n");
+  $("negative-context").value = (entry.profile.negative_context || []).join("\n");
   $("profile-status").textContent = "Perfil cargado.";
 });
 
