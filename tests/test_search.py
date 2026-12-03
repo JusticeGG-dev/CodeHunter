@@ -85,7 +85,10 @@ class TestSearch(unittest.TestCase):
         profile = SearchProfile.from_mapping(negative)
         self.assertEqual(profile.as_dict()["negative_context"], ["INTERNAL PREVIEW"])
         scorer = RulesClassifier(profile)
-        self.assertEqual(scorer.score(Candidate(PROFILE["examples"][0], "internal preview")).score, 1)
+        self.assertEqual(scorer.score(Candidate(PROFILE["examples"][0], "internal preview")),
+                         Relevance(0.25, ("example", "negative_context")))
+        self.assertEqual(scorer.score(Candidate(PROFILE["examples"][0], "reward now")),
+                         Relevance(1.0, ("example",)))
         self.assertNotIn("negative_context", scorer.score(Candidate("P4C2-V5K8", "internal previewer")).reasons)
 
     def test_profile_validation_and_literal_text_in_a_line(self):

@@ -33,6 +33,20 @@ CORPUS = (
         ],
     },
     {
+        "query": "short_reward_code",
+        "profile": {"description": "Cupón", "examples": ["F7X", "R2M"],
+                    "negative_context": ["vista previa", "simulación"]},
+        "labeled": [
+            (False, "F7X", "Vista previa cupón F7X"),
+            (False, "R2M", "Simulación cupón R2M"),
+            (False, "C8X", "Vista previa cupón C8X"),
+            (False, "B6Q", "Código de lote B6Q"),
+            (True, "X5D", "Cupón X5D vigente"),
+            (True, "S3K", "Cupón S3K vigente"),
+            (True, "H9J", "Cupón H9J vigente"),
+        ],
+    },
+    {
         "query": "alert",
         "profile": {"description": "Alerte orange", "examples": [],
                     "negative_context": ["test interne", "ancienne alerte"]},
@@ -64,7 +78,10 @@ def evaluate():
             ordered = [group["text"] for group in groups]
             preserved = sorted(identifier for group in groups for identifier in group["appearance_ids"])
             assert preserved == list(range(1, len(rows) + 1))
-            ranking[mode] = {"top": ordered[:k], "target_at_k": len(set(ordered[:k]) & positives),
+            matched = len(set(ordered[:k]) & positives)
+            ranking[mode] = {"top": ordered[:k], "target_at_k": matched,
+                             "precision_at_k": matched / k, "recall_at_k": matched / len(positives),
+                             "false_positives_at_k": k - matched, "false_negatives_at_k": len(positives) - matched,
                              "all_targets_present": len(set(ordered) & positives), "appearance_ids": preserved}
         measurements.append({"query": case["query"], "k": k, "targets": sorted(positives), **ranking})
     return measurements
