@@ -29,6 +29,7 @@ let activeUpload;
 let hasClip;
 let focused;
 let pendingSeek;
+let playbackOrigin = 0;
 let jobsTimer;
 let jobRequest = 0;
 let liveRevision = "";
@@ -321,6 +322,7 @@ function setJob(id) {
   clearTimeout(pollTimer);
   selected = id;
   focused = pendingSeek = null;
+  playbackOrigin = 0;
   const player = $("source-player");
   player.pause();
   player.removeAttribute("src");
@@ -527,7 +529,7 @@ $("more-visual").addEventListener("click", appendVisual);
 
 function appendTimedItem(list, text, timestamp) {
   const item = document.createElement("li");
-  if (timestamp == null || timestamp < 0 || !hasClip) item.textContent = text;
+  if (timestamp == null || !hasClip) item.textContent = text;
   else {
     const position = document.createElement("button");
     position.type = "button";
@@ -545,15 +547,10 @@ function showWorkspace(job, result, route) {
   $("player-state").textContent = "Este análisis conserva las evidencias del streaming.";
   if (hasClip) {
     const player = $("source-player");
-    const captions = result.multimodal?.subtitles;
-    const tracks = new Map();
-    for (const cue of captions?.cues || []) {
-      if (Number.isInteger(cue.start_ms) && Number.isInteger(cue.end_ms) &&
-          cue.end_ms > Math.max(0, cue.start_ms) && cue.text.trim()) {
-        tracks.set(cue.stream_index, cue.language);
-      }
-    }
-    player.replaceChildren(...Array.from(tracks, ([index, language], position) => {
+    const [numerator, denominator = "1"] = (result.timeline_origin || "0").split("/");
+    const origin = Number(numerator) / Number(denominator);
+    playbackOrigin = Number.isFinite(origin) ? origin : 0;
+    player.replaceChildren(...(result.playback_caption_tracks || []).map(({stream_index: index, language}, position) => {
       const track = document.createElement("track");
       track.kind = "subtitles";
       track.src = route + "/captions/" + index + ".vtt";
@@ -598,14 +595,14 @@ function showWorkspace(job, result, route) {
 
 function seekAppearance(timestamp) {
   const player = $("source-player");
-  if (timestamp == null || timestamp < 0 || !player.hasAttribute("src") || player.hidden) return;
+  if (timestamp == null || !player.hasAttribute("src") || player.hidden) return;
   if (!player.readyState) {
     pendingSeek = timestamp;
     return;
   }
   pendingSeek = null;
-  player.currentTime = Number.isFinite(player.duration) ? Math.min(player.duration, timestamp / 1000)
-    : timestamp / 1000;
+  const target = Math.max(0, playbackOrigin + timestamp / 1000);
+  player.currentTime = Number.isFinite(player.duration) ? Math.min(player.duration, target) : target;
 }
 
 function focusAppearance(group, appearances, row) {

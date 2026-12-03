@@ -17,6 +17,18 @@ TEXT_CODECS = {"ass", "mov_text", "srt", "ssa", "subrip"}
 ASS_OVERRIDES = re.compile(r"\{\\[^{}]*\}")
 
 
+def presentation_interval(pts, time_base, duration, display_start_ms, display_end_ms):
+    if pts is None or time_base is None:
+        return None, None
+    packet = pts * time_base
+    start = packet + Fraction(display_start_ms, 1000)
+    if display_start_ms == 0 and duration is not None:
+        return start, packet + duration * time_base
+    if display_end_ms is not None:
+        return start, packet + Fraction(display_end_ms, 1000)
+    return start, None
+
+
 @dataclass(frozen=True)
 class SubtitleObservation:
     stream_index: int
@@ -30,15 +42,8 @@ class SubtitleObservation:
     display_end_ms: int | None
 
     def presentation_interval(self):
-        if self.pts is None or self.time_base is None:
-            return None, None
-        packet = self.pts * self.time_base
-        start = packet + Fraction(self.display_start_ms, 1000)
-        if self.display_start_ms == 0 and self.duration is not None:
-            return start, packet + self.duration * self.time_base
-        if self.display_end_ms is not None:
-            return start, packet + Fraction(self.display_end_ms, 1000)
-        return start, None
+        return presentation_interval(self.pts, self.time_base, self.duration,
+                                     self.display_start_ms, self.display_end_ms)
 
     def as_dict(self):
         start = end = None

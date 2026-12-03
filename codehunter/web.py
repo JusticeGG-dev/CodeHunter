@@ -33,7 +33,7 @@ from .results import group_detections, read_json, write_json
 from .search import tokens
 from .speech import VoskCPU, WhisperCPP
 from .visual import ImageReference, YOLOXCPU, scan_objects
-from .workspace_media import observe_workspace, playback_captions
+from .workspace_media import observe_workspace, playback_caption_tracks, playback_captions
 
 STATIC = Path(__file__).parent
 MAX_JSON = 8192
@@ -512,6 +512,11 @@ class Handler(BaseHTTPRequestHandler):
         elif action in ("results", "export.json", "export.csv"):
             result = self.jobs.result(directory)
             if action == "results":
+                tracks = playback_caption_tracks(result.get("multimodal", {}))
+                if tracks:
+                    result["playback_caption_tracks"] = [
+                        {"stream_index": index, "language": track["language"]} for index, track in tracks.items()
+                    ]
                 self.json(result)
             elif action == "export.json":
                 data = dict(video=state["name"], config=state["config"], **result)
@@ -538,7 +543,8 @@ class Handler(BaseHTTPRequestHandler):
             self.file(directory / action, "image/png")
         elif captions := re.fullmatch(r"captions/(\d{1,10})\.vtt", action):
             result = self.jobs.result(directory)
-            text = playback_captions(result.get("multimodal", {}), int(captions[1]))
+            tracks = playback_caption_tracks(result.get("multimodal", {}))
+            text = playback_captions(tracks, int(captions[1]))
             self.send_payload(text.encode("utf-8"), "text/vtt; charset=utf-8")
         elif action == "video":
             source = directory / "source"
