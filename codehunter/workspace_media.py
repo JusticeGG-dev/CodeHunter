@@ -1,5 +1,6 @@
 """Collect optional, bounded observations for a completed local OCR pass."""
 from bisect import bisect_left
+from html import escape
 
 import av
 
@@ -64,6 +65,34 @@ def subtitle_summary(source, result, profile, checkpoint):
                             "cue_index": indices[cue_key(cue)]})
     return {"state": "done", "cues": rendered, "related": related, "contextual": contextual}
 
+
+
+def playback_captions(observations, stream_index):
+    """Render one stored subtitle stream as text cues on the player's timeline."""
+    def stamp(milliseconds):
+        seconds, fraction = divmod(milliseconds, 1000)
+        minutes, seconds = divmod(seconds, 60)
+        hours, minutes = divmod(minutes, 60)
+        return f"{hours:02}:{minutes:02}:{seconds:02}.{fraction:03}"
+
+    subtitles = observations.get("subtitles", {})
+    cues = []
+    if subtitles.get("state") == "done":
+        for cue in subtitles["cues"]:
+            start, end = cue.get("start_ms"), cue.get("end_ms")
+            if cue["stream_index"] != stream_index or type(start) is not int or type(end) is not int:
+                continue
+            start = max(start, 0)
+            if end <= start:
+                continue
+            lines = [escape(line, quote=False) for line in cue["text"].splitlines() if line.strip()]
+            if lines:
+                cues.append((start, end, "\n".join(lines)))
+    if not cues:
+        raise FileNotFoundError
+    return "WEBVTT\n\n" + "\n\n".join(
+        f"{stamp(start)} --> {stamp(end)}\n{text}" for start, end, text in sorted(cues)
+    ) + "\n"
 
 def speech_summary(source, result, subtitles, config, engine, language, checkpoint):
     speech = transcribe_recording(source, engine, language=language, checkpoint=checkpoint)

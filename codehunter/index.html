@@ -21,6 +21,8 @@
       <a href="#live">Directos</a>
       <a href="#profiles">Perfiles</a>
       <a href="#engines-view">Motores</a>
+      <a href="#settings">Ajustes</a>
+      <a href="#integrations">Integraciones</a>
     </nav>
   </header>
   <section id="home" data-view aria-labelledby="home-title">
@@ -140,9 +142,9 @@
     <p class="hint" id="cache-help">Permite reutilizar la lectura de un fotograma idéntico que reaparece más adelante. Usa 0 para desactivarla.</p>
     <fieldset id="auxiliary-tracks">
       <legend>Pistas del vídeo guardado</legend>
-      <label class="check"><input id="read-subtitles" type="checkbox"> Leer subtítulos de texto</label>
+      <label class="check"><input id="read-subtitles" type="checkbox"> Leer subtítulos de texto y mostrarlos en el reproductor</label>
       <label class="check"><input id="read-audio" type="checkbox"> Examinar la pista de audio</label>
-      <label class="check" id="speech-field" hidden><input id="read-speech" type="checkbox"> Transcribir audio local (hasta una hora)</label>
+      <label class="check" id="speech-field" hidden><input id="read-speech" type="checkbox"> Transcribir audio local (experimental, hasta una hora)</label>
       <p class="hint" id="speech-engine-description" hidden></p>
       <p class="hint">Disponibles para un archivo o una descarga completa. La pista de audio muestra sus datos técnicos.</p>
     </fieldset>
@@ -190,6 +192,42 @@
     <h2 id="live-title">Directos</h2>
     <p id="live-state" role="status"></p>
     <ul id="live-list" class="job-list"></ul>
+  </section>
+  <section id="settings" data-view aria-labelledby="settings-title" hidden>
+    <h2 id="settings-title">Ajustes</h2>
+    <fieldset class="workspace-preferences">
+      <legend>Preferencias de este navegador</legend>
+      <label>Tema
+        <select id="theme">
+          <option value="system">Como el sistema</option>
+          <option value="light">Claro</option>
+          <option value="dark">Oscuro</option>
+        </select>
+      </label>
+      <label class="check"><input id="captions-by-default" type="checkbox"> Mostrar subtítulos al abrir un vídeo que los tenga</label>
+      <button id="reset-settings" type="button">Restaurar preferencias</button>
+      <p id="settings-status" role="status"></p>
+    </fieldset>
+    <dl class="workspace-details">
+      <dt>Versión</dt><dd id="workspace-version">Cargando…</dd>
+      <dt>Cola de análisis</dt><dd id="settings-queue">Cargando…</dd>
+    </dl>
+    <a href="#engines-view">Configurar los motores del próximo análisis</a>
+  </section>
+  <section id="integrations" data-view aria-labelledby="integrations-title" hidden>
+    <h2 id="integrations-title">Integraciones</h2>
+    <dl class="workspace-details">
+      <dt>SDK de Python</dt>
+      <dd><label>Dirección local <input id="sdk-origin" readonly></label></dd>
+      <dt>Servidor MCP local</dt>
+      <dd><p id="mcp-status" role="status">Comprobando disponibilidad…</p>
+        <p>La configuración predeterminada permite consultar trabajos y evidencias. El operador puede autorizar alias HTTPS y limitar los envíos.</p>
+        <code>python -m codehunter.mcp</code></dd>
+      <dt>Monitores HLS</dt>
+      <dd><p id="integrations-monitors" role="status">Comprobando monitores…</p><a href="#live">Abrir Directos</a></dd>
+      <dt>Chat de Twitch</dt>
+      <dd><span class="experimental">Experimental</span> En validación con canal autorizado.</dd>
+    </dl>
   </section>
   <div id="analysis" data-view role="region" aria-label="Análisis guardados" hidden>
   <section aria-label="Seleccionar análisis">
