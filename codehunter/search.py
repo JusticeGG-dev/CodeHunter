@@ -134,7 +134,12 @@ class RulesClassifier:
         self.terms = terms - STOP_WORDS - CODE_WORDS or terms - STOP_WORDS
 
     def score(self, candidate: Candidate) -> Relevance:
+        negative = self.negative_context is not None and (
+            self.negative_context.search(clean(candidate.context)) or self.negative_context.search(clean(candidate.text))
+        )
         if clean(candidate.text).casefold() in self.examples:
+            if negative:
+                return Relevance(0.25, ("example", "negative_context"))
             return Relevance(1.0, ("example",))
         if code_format(candidate.text) in self.formats:
             score, reasons = 0.72, ["format"]
@@ -152,8 +157,7 @@ class RulesClassifier:
             if nearby:
                 score += 0.24 * len(nearby) / len(self.terms)
                 reasons.append("context")
-        if score and self.negative_context and (
-                self.negative_context.search(clean(candidate.context)) or self.negative_context.search(clean(candidate.text))):
+        if score and negative:
             score *= 0.25
             reasons.append("negative_context")
         return Relevance(min(round(score, 4), 0.99), tuple(reasons))
