@@ -115,10 +115,40 @@ async function listLive() {
         return kinds[track.type] + " · " + (track.decoded ? units.toLocaleString("es") + " " + labels[track.type] : "Pista sin decodificar");
       }).join(" / ");
       observations.append(summary, tracks);
+      if (event.rendition_cursors) {
+        const cursors = document.createElement("p");
+        const names = {video: "Vídeo", audio: "Audio", subtitles: "WebVTT"};
+        cursors.textContent = "Próximos segmentos por pista · " + Object.entries(names)
+          .filter(([kind]) => event.rendition_cursors[kind] != null)
+          .map(([kind, name]) => name + " " + event.rendition_cursors[kind]).join(" / ");
+        observations.append(cursors);
+      }
       for (const cue of event.multitrack.subtitles) {
         const entry = document.createElement("p");
         entry.textContent = cue.text;
         observations.append(entry);
+      }
+      if (event.recognition) {
+        const {ocr, speech} = event.recognition;
+        const recognition = document.createElement("p");
+        const counts = [];
+        if (ocr) counts.push(ocr.frames + " fotogramas con OCR");
+        if (speech) counts.push(speech.windows + " ventanas de voz");
+        recognition.textContent = "Reconocimiento experimental · " + counts.join(" / ");
+        observations.append(recognition);
+        const text = [...new Set((ocr?.observations || []).map((item) => item.text))].slice(0, 8);
+        const voice = (speech?.observations || []).slice(0, 8);
+        for (const candidate of text) {
+          const entry = document.createElement("p");
+          entry.textContent = "OCR · " + candidate;
+          observations.append(entry);
+        }
+        for (const candidate of voice) {
+          const entry = document.createElement("p");
+          entry.textContent = "Voz · " + candidate.text +
+            (candidate.timing === "outside_audio" ? " · Marca fuera del audio" : " · Marca estimada");
+          observations.append(entry);
+        }
       }
       row.append(observations);
     }
