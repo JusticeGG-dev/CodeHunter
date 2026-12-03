@@ -1,0 +1,131 @@
+[
+  {
+    "query": "reward_code",
+    "k": 3,
+    "targets": [
+      "V2T7-K4J2",
+      "V7T4-J3X2",
+      "X2K7-B3L8"
+    ],
+    "default": {
+      "top": [
+        "X2K7-B3L8",
+        "D2T8-Q4H6",
+        "P4C2-V5K8"
+      ],
+      "target_at_k": 1,
+      "all_targets_present": 3,
+      "appearance_ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "with_context": {
+      "top": [
+        "X2K7-B3L8",
+        "V2T7-K4J2",
+        "V7T4-J3X2"
+      ],
+      "target_at_k": 3,
+      "all_targets_present": 3,
+      "appearance_ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  },
+  {
+    "query": "cupon_es",
+    "k": 3,
+    "targets": [
+      "G4T9-N3A2",
+      "M3G6-F4T8",
+      "T9A2-J4K6"
+    ],
+    "default": {
+      "top": [
+        "M3G6-F4T8",
+        "N8V5-Q6L2",
+        "C5F6-F2E4"
+      ],
+      "target_at_k": 1,
+      "all_targets_present": 3,
+      "appearance_ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "with_context": {
+      "top": [
+        "M3G6-F4T8",
+        "T9A2-J4K6",
+        "G4T9-N3A2"
+      ],
+      "target_at_k": 3,
+      "all_targets_present": 3,
+      "appearance_ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  },
+  {
+    "query": "alert",
+    "k": 3,
+    "targets": [
+      "Alerte orange confirmée",
+      "Alerte orange en cours",
+      "Alerte orange orage"
+    ],
+    "default": {
+      "top": [
+        "Test interne alerte orange",
+        "Ancienne alerte orange terminée",
+        "Alerte orange test interne"
+      ],
+      "target_at_k": 0,
+      "all_targets_present": 3,
+      "appearance_ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "with_context": {
+      "top": [
+        "Alerte orange en cours",
+        "Alerte orange orage",
+        "Alerte orange confirmée"
+      ],
+      "target_at_k": 3,
+      "all_targets_present": 3,
+      "appearance_ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  }
+]

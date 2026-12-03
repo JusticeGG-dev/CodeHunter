@@ -60,6 +60,34 @@ class TestSearch(unittest.TestCase):
         self.assertGreater(reward.score, archive.score)
         self.assertEqual(unrelated.score, 0)
 
+    def test_negative_context_only_changes_priority_and_keeps_original_evidence(self):
+        class Engine:
+            def analyze(self, image):
+                red = image.getpixel((0, 0))[0] == 255
+                value, context = ("D2T8-Q4H6", "internal preview Reward D2T8-Q4H6") if red else (
+                    "P4C2-V5K8", "Reward P4C2-V5K8")
+                return {value: (0.90, context)}
+
+        negative = {**PROFILE, "negative_context": ["  INTERNAL   PREVIEW ", ""]}
+        samples = [("red", 0), ("blue", 1)]
+        with tempfile.TemporaryDirectory() as tmp, frames(samples):
+            base = scan(None, Path(tmp) / "base", CONFIG, engine=Engine())
+            ranked = scan(None, Path(tmp) / "ranked", {**CONFIG, "profile": negative}, engine=Engine())
+            for row in base["detections"]:
+                relpath = Path("frames") / row["image"]
+                self.assertEqual((Path(tmp) / "base" / relpath).read_bytes(),
+                                 (Path(tmp) / "ranked" / relpath).read_bytes())
+        self.assertEqual(base["detections"], ranked["detections"])
+        self.assertEqual(ranked["ocr_frames"], 2)
+        groups = ranked["search"]["results"]
+        self.assertEqual([group["text"] for group in groups], ["P4C2-V5K8", "D2T8-Q4H6"])
+        self.assertIn("negative_context", groups[1]["reasons"])
+        profile = SearchProfile.from_mapping(negative)
+        self.assertEqual(profile.as_dict()["negative_context"], ["INTERNAL PREVIEW"])
+        scorer = RulesClassifier(profile)
+        self.assertEqual(scorer.score(Candidate(PROFILE["examples"][0], "internal preview")).score, 1)
+        self.assertNotIn("negative_context", scorer.score(Candidate("P4C2-V5K8", "internal previewer")).reasons)
+
     def test_profile_validation_and_literal_text_in_a_line(self):
         profile = SearchProfile.from_mapping({"description": "  Alerte   orange ",
                                              "examples": [" phrase secrète ", "phrase secrète", ""]})

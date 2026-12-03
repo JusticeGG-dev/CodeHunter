@@ -24,26 +24,35 @@ def clean(text):
 class SearchProfile:
     description: str = ""
     examples: tuple[str, ...] = ()
+    negative_context: tuple[str, ...] = ()
 
     @classmethod
     def from_mapping(cls, value):
-        if not isinstance(value, Mapping) or value.keys() - {"description", "examples"}:
+        if not isinstance(value, Mapping) or value.keys() - {"description", "examples", "negative_context"}:
             raise ValueError("Perfil de búsqueda inválido.")
         description = value.get("description", "")
         examples = value.get("examples", ())
+        negative_context = value.get("negative_context", ())
         if not isinstance(description, str) or len(description) > 240:
             raise ValueError("La descripción admite hasta 240 caracteres.")
         if (not isinstance(examples, (list, tuple)) or len(examples) > 12 or
                 any(not isinstance(item, str) or len(item) > 80 for item in examples)):
             raise ValueError("Usa hasta 12 ejemplos de hasta 80 caracteres cada uno.")
+        if (not isinstance(negative_context, (list, tuple)) or len(negative_context) > 8 or
+                any(not isinstance(item, str) or len(item) > 64 for item in negative_context)):
+            raise ValueError("Usa hasta 8 frases de contexto negativo de hasta 64 caracteres.")
         description = clean(description)
         examples = tuple(dict.fromkeys(clean(item) for item in examples if item.strip()))
         if not description and not examples:
             raise ValueError("Escribe una descripción o añade un ejemplo de búsqueda.")
-        return cls(description, examples)
+        negative_context = tuple(dict.fromkeys(clean(item) for item in negative_context if item.strip()))
+        return cls(description, examples, negative_context)
 
     def as_dict(self):
-        return {"description": self.description, "examples": list(self.examples)}
+        result = {"description": self.description, "examples": list(self.examples)}
+        if self.negative_context:
+            result["negative_context"] = list(self.negative_context)
+        return result
 
 
 @dataclass(frozen=True)
@@ -117,6 +126,7 @@ class RulesClassifier:
 
     def __init__(self, profile: SearchProfile):
         self.examples = {item.casefold() for item in profile.examples}
+        self.negative_context = example_pattern(profile.negative_context)
         self.formats = {code_format(item) for item in profile.examples}
         self.formats.discard(())
         terms = words(profile.description)
@@ -142,4 +152,8 @@ class RulesClassifier:
             if nearby:
                 score += 0.24 * len(nearby) / len(self.terms)
                 reasons.append("context")
+        if score and self.negative_context and (
+                self.negative_context.search(clean(candidate.context)) or self.negative_context.search(clean(candidate.text))):
+            score *= 0.25
+            reasons.append("negative_context")
         return Relevance(min(round(score, 4), 0.99), tuple(reasons))

@@ -3,6 +3,7 @@
 The local app can rank all recognized candidates against a reusable search profile. Choose **Búsqueda inteligente** in **Buscar**, then enter a description, examples, or both. For example, enter `Reward code` and add a representative code such as `X2K7-B3L8`. The ranker looks for words in the candidate or its OCR line and uses the example's literal text and structure.
 
 - Add one example per line. You can also select a cropped PNG or JPEG containing the relevant text. CodeHunter reads it with the selected OCR engine and offers transcriptions to add and edit. The image is processed in memory. The profile stores the selected text and the comparison uses those transcriptions.
+- Add optional phrases under **Frases que bajan la prioridad** when a preview, simulation or archived item resembles your target. CodeHunter lowers relevance for matching OCR lines and keeps the original appearances and evidence available. Exact positive examples keep their priority.
 - Name the profile and select **Guardar perfil** to reuse it in the same browser and on the same local app origin. A different port or browser has its own profiles. The settings used for an analysis also appear in its JSON export.
 - Leave **Todos los originales** selected and exact-pixel reuse off when you need an OCR pass on every frame, including a one-frame flash. **Mejorar texto pequeño y de bajo contraste con Vision** enables a slower detail pass. The confidence input is an explicit minimum OCR score and defaults to 0%.
 - The list starts in relevance order. **Primera aparición** restores chronological order. Zero-relevance candidates remain available. Text or review-state filters affect the visible list and can be cleared.
@@ -46,3 +47,11 @@ for group in result["search"]["results"][:10]:
 `codehunter.search` uses only the Python standard library. The `Classifier` protocol accepts `Candidate(text, context)` and returns `Relevance(score, reasons)` with a finite score from 0 to 1. `scan(..., classifier=...)` accepts a substitute. Keep the scorer deterministic within a scan. Identical inputs may reuse cached scores. A consumer can also score text from subtitles, transcripts, or other engines without a web server, OCR provider, or video file. Karen and MCP clients can use the same contract when integrated.
 
 The built-in rules use literal examples, the lengths and character classes of separated code segments, and word overlap with the description. Free-text descriptions work best with distinctive terms likely to appear on screen. The current scorer uses word matching and shape rules. Visual references contribute through the text read by OCR. A small locally trained model was evaluated separately. [Benchmark and limitations](validacion-wave-1.md)
+
+## Evaluation with difficult negatives
+
+```sh
+python -m tests.search_hard_negatives
+```
+
+The hand-labeled text corpus has 18 OCR observations across three profiles in English, Spanish and French. The negative examples share the formats or query words of the target codes and alerts. With the optional context configured, the total targets found in the first three positions per query rose from 2 of 9 to 9 of 9. All 18 appearance IDs were present in both runs. The benchmark supplies the OCR lines directly and measures ranking on this corpus. The separate scan test verifies that the profile changes ordering while preserving every tested appearance, OCR frame count and original PNG. [Raw ranking data](mediciones/wave-5-negativos-dificiles.json)
