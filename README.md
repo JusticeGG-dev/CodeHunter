@@ -6,6 +6,8 @@ The current `main` branch provides a local Workspace with OCR, resumable job eve
 
 [Releases](https://github.com/JusticeGG-dev/CodeHunter/releases) · [Roadmap](ROADMAP.md) · [Engine SDK](docs/engine-sdk.md) · [Contributing](CONTRIBUTING.md) · [Español](docs/README.es.md)
 
+The development candidate is **v0.4.0 Alpha 1** (Python package version `0.4.0a1`). See the [candidate changelog](CHANGELOG.md) and [installation and upgrade guide](docs/workspace-portable.md).
+
 ## Platform and validation
 
 Apple Silicon exercises Apple Vision, PaddleOCR and the native video pipeline. The hosted Ubuntu 24.04 and Windows Server 2025 matrix opens a real PaddleOCR job in Chrome, checks keyboard marker navigation and compares original PTS and PNG evidence. See the [portable Workspace scope](docs/workspace-portable.md) for the routes covered by this check.

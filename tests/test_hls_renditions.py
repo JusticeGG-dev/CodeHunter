@@ -230,6 +230,89 @@ class TestRenditionMonitor(unittest.TestCase):
                 event, = list_events(state)
                 self.assertEqual((event["decoded_frames"], event["start_sequence"], event["next_sequence"]), (60, 100, 102))
 
+    def test_crosses_verified_epoch_with_pts_reset_and_retries_atomic_batch(self):
+        for rolled in (False, True):
+            with self.subTest(rolled=rolled), tempfile.TemporaryDirectory() as name:
+                root = Path(name)
+                state = root / "monitor.sqlite3"
+                files = media_fixture(root)
+                clock = "#EXT-X-PROGRAM-DATE-TIME:"
+                first, second = clock + "2026-12-03T10:00:00Z\n", clock + "2026-12-03T10:00:02Z\n"
+                sources = {
+                    "video": ("video.m3u8", "clip-01.m4s", 100, 2),
+                    "audio": ("audio.m3u8", "audio700.m4s", 700, 1),
+                    "sub": ("list.m3u8", "0.vtt", 3, 1),
+                }
+                updated = {}
+                for role, (name, last, sequence, count) in sources.items():
+                    path = f"/{role}/{name}"
+                    listing = files[path].decode().replace("#EXT-X-PLAYLIST-TYPE:VOD\n", "")
+                    header, _, _ = listing.partition("#EXTINF")
+                    old_parts = listing[len(header):].split(last + "\n", 1)[0] + last + "\n"
+                    new_parts = []
+                    for line in old_parts.splitlines(keepends=True):
+                        if not line.startswith("#"):
+                            part = line.strip()
+                            payload = files[f"/{role}/{part}"]
+                            if role == "sub":
+                                payload = caption("00:00:00.500 --> 00:00:00.900\nInicio\n")
+                            files[f"/{role}/next-{part}"] = payload
+                            line = "next-" + line
+                        new_parts.append(line)
+                    following = "".join(new_parts) + "#EXT-X-ENDLIST\n"
+                    files[path] = (header + first + old_parts + "#EXT-X-DISCONTINUITY\n" + second + following).encode()
+                    updated[path] = (header.replace(f"MEDIA-SEQUENCE:{sequence}", f"MEDIA-SEQUENCE:{sequence + count}") +
+                                     "#EXT-X-DISCONTINUITY-SEQUENCE:1\n" + second + following).encode()
+                class DelayedSubtitles(SegmentOrigin):
+                    next_manifest = None
+
+                    def do_GET(self):
+                        if (self.path == "/sub/list.m3u8" and self.next_manifest is not None
+                                and self.server.requests[self.path] >= self.server.publish_subtitles_at):
+                            self.server.media[self.path] = self.next_manifest
+                        super().do_GET()
+
+                with hls_origin(root, files, DelayedSubtitles) as (origin, root_url):
+                    url, options = monitor_args(root_url, batch_segments=4)
+                    self.assertEqual(run_monitor(url, state, batches=1, **options), 1)
+                    before, = list_events(state)
+                    last_cursors = cursors(state)
+                    self.assertEqual((before["epoch"], before["decoded_frames"], before["closed"]), (0, 60, False))
+                    for key in ["video", "audio", "sub"]:
+                        self.assertFalse(any(path.startswith(f"/{key}/next-") for path in origin.requests))
+                    if rolled:
+                        files.update(updated)
+                    # Reject incompatible UTC before starting the new media.
+                    sub_manifest = "/sub/list.m3u8"
+                    saved_subtitles = files[sub_manifest]
+                    files[sub_manifest] = saved_subtitles.replace(b"10:00:02Z", b"10:00:07Z")
+                    with self.assertRaises(HLSError) as gap:
+                        run_monitor(url, state, **options)
+                    self.assertEqual(gap.exception.code, "hls_discontinuity")
+                    self.assertEqual(list_events(state), [before])
+                    files[sub_manifest] = saved_subtitles
+                    # A decoding failure after acquiring video and audio must not commit an epoch.
+                    bad = "/sub/next-0.vtt"
+                    valid = files[bad]
+                    files[bad] = b"invalid"
+                    with self.assertRaises(HLSError):
+                        run_monitor(url, state, **options)
+                    self.assertEqual((cursors(state), list_events(state)), (last_cursors, [before]))
+                    files[bad] = valid
+                    if not rolled:
+                        origin.publish_subtitles_at = origin.requests[sub_manifest] + 1
+                        DelayedSubtitles.next_manifest = saved_subtitles
+                        files[sub_manifest] = saved_subtitles.split(b"#EXT-X-DISCONTINUITY", 1)[0]
+                    self.assertEqual(run_monitor(url, state, **options), 1)
+                    self.assertEqual(run_monitor(url, state, **options), 0)
+                    earlier, later = list_events(state)
+                    self.assertEqual(earlier, before)
+                    self.assertEqual(later["epoch_transition"], {"from": 0, "to": 1, "utc": "2026-12-03T10:00:02.000000Z"})
+                    self.assertEqual((later["event_id"], later["decoded_frames"], later["closed"]), (2, 60, True))
+                    self.assertEqual((earlier["first"], earlier["last"]), (later["first"], later["last"]))
+                    self.assertEqual(cursors(state), {"video": 104, "audio": 702, "subtitles": 5})
+                    self.assertEqual([cue["text"] for cue in later["multitrack"]["subtitles"]], ["Inicio"])
+
     def test_webvtt_wrap_preserves_local_pts_and_resolves_expected_epoch(self):
         data = caption("00:00:00.750 --> 00:00:01.250\nReloj\n", MPEG_WRAP - MPEG_RATE // 2)
         start = Fraction(MPEG_WRAP, MPEG_RATE)

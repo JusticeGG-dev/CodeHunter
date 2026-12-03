@@ -8,6 +8,9 @@ let rows = new Map();
 let counts;
 let profiles = [];
 const profileKey = "codehunter.searchProfiles.v1";
+const preferencesKey = "codehunter.workspacePreferences.v1";
+const defaultPreferences = {theme: "system", captions: false};
+let preferences = {...defaultPreferences};
 const reasons = {
   example: "coincide con un ejemplo", format: "formato parecido al ejemplo",
   code_shape: "parece un código", description: "contiene palabras de la descripción",
@@ -42,7 +45,7 @@ const engineDescriptions = {
 
 function currentView() {
   const view = location.hash.slice(1);
-  return ["home", "import", "analysis", "history", "queue", "live", "profiles", "engines-view"].includes(view) ? view : "home";
+  return ["home", "import", "analysis", "history", "queue", "live", "profiles", "engines-view", "settings", "integrations"].includes(view) ? view : "home";
 }
 
 function focusView() {
@@ -122,6 +125,12 @@ async function listLive() {
         return kinds[track.type] + " · " + (track.decoded ? units.toLocaleString("es") + " " + labels[track.type] : "Pista sin decodificar");
       }).join(" / ");
       observations.append(summary, tracks);
+      if (event.epoch_transition) {
+        const transition = document.createElement("p");
+        transition.textContent = "Cambio de época " + event.epoch_transition.from + " → " +
+          event.epoch_transition.to + " · " + event.epoch_transition.utc;
+        observations.append(transition);
+      }
       if (event.rendition_cursors) {
         const cursors = document.createElement("p");
         const names = {video: "Vídeo", audio: "Audio", subtitles: "WebVTT"};
@@ -315,6 +324,7 @@ function setJob(id) {
   const player = $("source-player");
   player.pause();
   player.removeAttribute("src");
+  player.replaceChildren();
   player.load();
   player.hidden = true;
   $("selected-evidence").hidden = true;
@@ -533,7 +543,27 @@ function showWorkspace(job, result, route) {
   $("source-player").hidden = !hasClip;
   $("player-state").hidden = hasClip;
   $("player-state").textContent = "Este análisis conserva las evidencias del streaming.";
-  if (hasClip) $("source-player").src = route + "/video";
+  if (hasClip) {
+    const player = $("source-player");
+    const captions = result.multimodal?.subtitles;
+    const tracks = new Map();
+    for (const cue of captions?.cues || []) {
+      if (Number.isInteger(cue.start_ms) && Number.isInteger(cue.end_ms) &&
+          cue.end_ms > Math.max(0, cue.start_ms) && cue.text.trim()) {
+        tracks.set(cue.stream_index, cue.language);
+      }
+    }
+    player.replaceChildren(...Array.from(tracks, ([index, language], position) => {
+      const track = document.createElement("track");
+      track.kind = "subtitles";
+      track.src = route + "/captions/" + index + ".vtt";
+      track.label = language && language !== "und" ? language : "Pista " + (position + 1);
+      track.srclang = language || "und";
+      track.default = preferences.captions && position === 0;
+      return track;
+    }));
+    player.src = route + "/video";
+  }
 
   const duration = Math.max(result.duration_ms || 0, (result.last_ms || 0) + 1);
   const marks = new Map();
@@ -947,6 +977,37 @@ $("import").addEventListener("submit", async (event) => {
   }
 });
 
+function applyPreferences() {
+  document.documentElement.dataset.theme = preferences.theme;
+  $("theme").value = preferences.theme;
+  $("captions-by-default").checked = preferences.captions;
+}
+
+function savePreferences(next) {
+  preferences = next;
+  applyPreferences();
+  try {
+    localStorage.setItem(preferencesKey, JSON.stringify(next));
+    $("settings-status").textContent = "Preferencias guardadas.";
+  } catch {
+    $("settings-status").textContent = "Las preferencias se aplican hasta cerrar esta pestaña.";
+  }
+}
+
+try {
+  const saved = JSON.parse(localStorage.getItem(preferencesKey) || "{}");
+  if (["system", "light", "dark"].includes(saved?.theme)) preferences.theme = saved.theme;
+  preferences.captions = saved?.captions === true;
+} catch {
+  $("settings-status").textContent = "No se pudieron leer las preferencias guardadas.";
+}
+applyPreferences();
+$("theme").addEventListener("change", () => savePreferences({...preferences, theme: $("theme").value}));
+$("captions-by-default").addEventListener("change", () =>
+  savePreferences({...preferences, captions: $("captions-by-default").checked}));
+$("reset-settings").addEventListener("click", () => savePreferences({...defaultPreferences}));
+$("sdk-origin").value = location.origin;
+
 $("skip-navigation").addEventListener("click", (event) => {
   event.preventDefault();
   focusView();
@@ -967,6 +1028,11 @@ $("start").disabled = true;
   try {
     const session = await api("/session");
     token = session.token;
+    $("workspace-version").textContent = session.version;
+    $("settings-queue").textContent = session.parallel_jobs === 2 ? "Hasta dos trabajos compatibles." : "Un trabajo a la vez.";
+    $("mcp-status").textContent = session.mcp_available ? "Dependencia instalada en este entorno."
+      : "Instala el extra mcp para iniciar el servidor local.";
+    $("integrations-monitors").textContent = session.monitor_count + " registros configurados.";
     recommendedOCR = session.recommended_ocr || null;
     const names = {vision: "Apple Vision", paddle: "PaddleOCR"};
     if (recommendedOCR) $("automatic-ocr").textContent = "Automático · " + names[recommendedOCR];
@@ -984,5 +1050,8 @@ $("start").disabled = true;
   } catch (error) {
     $("import-status").textContent = error.message;
     $("home-state").textContent = error.message;
+    $("settings-status").textContent = error.message;
+    $("mcp-status").textContent = error.message;
+    $("integrations-monitors").textContent = error.message;
   }
 })();

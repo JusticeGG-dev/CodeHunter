@@ -134,6 +134,51 @@ class TestPortableWorkspace(unittest.TestCase):
                         self.assertEqual(len(ratios), 3)
                         self.assertTrue(all(ratio >= 4.5 for ratio in ratios), ratios)
 
+    @unittest.skipUnless(os.environ.get("CODEHUNTER_TEST_NATIVE_BROWSER") == "1", "requires Chrome and Playwright")
+    def test_workspace_preferences_and_synchronized_captions(self):
+        from playwright.sync_api import expect, sync_playwright
+        from codehunter.sdk import Client
+        from tests.test_sdk import workspace
+
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            captions, video = root / "caps.srt", root / "caps.mp4"
+            captions.write_text("1\n00:00:00,400 --> 00:00:01,100\nCafé verde\n", encoding="utf-8")
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=24:d=2",
+                            "-i", str(captions), "-c:v", "libx264", "-c:s", "mov_text",
+                            "-metadata:s:s:0", "language=spa", str(video)], check=True, capture_output=True)
+            with workspace(root) as origin, sync_playwright() as pw:
+                client = Client(origin)
+                job = client.upload(video, modalities=["subtitles"])
+                self.assertEqual(list(client.watch(job, interval=0.1, deadline_seconds=12))[-1]["state"], "done")
+                with pw.chromium.launch(channel="chrome") as browser:
+                    page = browser.new_page(viewport={"width": 390, "height": 844})
+                    page.goto(origin + "/#settings")
+                    expect(page.get_by_role("heading", name="Ajustes")).to_be_visible()
+                    page.get_by_label("Tema").select_option("dark")
+                    page.get_by_label("Mostrar subtítulos", exact=False).check()
+                    page.reload()
+                    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+                    expect(page.get_by_label("Mostrar subtítulos", exact=False)).to_be_checked()
+                    page.get_by_role("link", name="Integraciones").press("Enter")
+                    expect(page.locator("#integrations")).to_be_focused()
+                    expect(page.get_by_label("Dirección local")).to_have_value(origin)
+                    expect(page.locator("#integrations-monitors")).to_have_text("0 registros configurados.")
+                    page.get_by_role("link", name="Historial").press("Enter")
+                    page.get_by_role("button", name=video.name).click()
+                    track = page.locator("#source-player track")
+                    expect(track).to_have_attribute("srclang", "spa")
+                    page.wait_for_function("""() => {
+                        const player = document.querySelector('#source-player');
+                        return player.readyState >= 2 && player.textTracks[0]?.cues?.length === 1;
+                    }""")
+                    page.eval_on_selector("#source-player", "player => { player.currentTime = 0.6 }")
+                    page.wait_for_function("""() => document.querySelector('#source-player')
+                        .textTracks[0].activeCues[0]?.text === 'Café verde'""")
+                    page.eval_on_selector("#source-player", "player => { player.currentTime = 1.4 }")
+                    page.wait_for_function("""() => document.querySelector('#source-player')
+                        .textTracks[0].activeCues.length === 0""")
+
     def test_existing_workspace_lock_blocks_second_writer_and_reopens(self):
         with tempfile.TemporaryDirectory() as name:
             directory = Path(name)

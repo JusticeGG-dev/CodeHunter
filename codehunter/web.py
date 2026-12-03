@@ -15,6 +15,7 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -32,7 +33,7 @@ from .results import group_detections, read_json, write_json
 from .search import tokens
 from .speech import VoskCPU, WhisperCPP
 from .visual import ImageReference, YOLOXCPU, scan_objects
-from .workspace_media import observe_workspace
+from .workspace_media import observe_workspace, playback_captions
 
 STATIC = Path(__file__).parent
 MAX_JSON = 8192
@@ -480,7 +481,9 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/session":
             session = {"token": self.server.token, "parallel_jobs": self.jobs.parallel_jobs,
                        "recommended_ocr": recommended_ocr(),
-                       "visual_objects": self.jobs.object_model is not None}
+                       "visual_objects": self.jobs.object_model is not None,
+                       "version": __version__, "mcp_available": find_spec("mcp") is not None,
+                       "monitor_count": len(getattr(self.server, "monitors", {}))}
             if self.jobs.speech_engine is not None:
                 session["speech_engine"] = self.jobs.speech_engine.name
             self.json(session)
@@ -533,6 +536,10 @@ class Handler(BaseHTTPRequestHandler):
                                   filename="codehunter.csv")
         elif re.fullmatch(r"(?:visual/)?frames/\d+\.png", action):
             self.file(directory / action, "image/png")
+        elif captions := re.fullmatch(r"captions/(\d{1,10})\.vtt", action):
+            result = self.jobs.result(directory)
+            text = playback_captions(result.get("multimodal", {}), int(captions[1]))
+            self.send_payload(text.encode("utf-8"), "text/vtt; charset=utf-8")
         elif action == "video":
             source = directory / "source"
             with source.open("rb") as media:

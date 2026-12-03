@@ -1,6 +1,6 @@
 # CodeHunter en la rama `main`
 
-La release pública es **v0.3.0 Alpha**. Este manual describe las capacidades de desarrollo disponibles en `main`. Ubuntu 24.04 y Windows Server 2025 ejecutan la prueba de Workspace con PaddleOCR y Chrome. macOS también permite Apple Vision. [Validación por plataforma](workspace-portable.md)
+La release pública es **v0.3.0 Alpha**. El candidato en desarrollo es **v0.4.0 Alpha 1** (`0.4.0a1` en Python). Este manual describe el candidato. Consulta el [changelog](../CHANGELOG.md) y la [guía de instalación y actualización](workspace-portable.md). Ubuntu 24.04 y Windows Server 2025 ejecutan la prueba de Workspace con PaddleOCR y Chrome. macOS también permite Apple Vision. [Validación por plataforma](workspace-portable.md)
 
 CodeHunter es un motor modular de percepción audiovisual. La primera versión Alpha implementa análisis de texto en vídeo autorizado y conserva fotogramas originales como evidencia. La validación funcional se realizó en macOS con Apple Silicon. FFmpeg decodifica los fotogramas a través de PyAV. El motor predeterminado es Apple Vision y también puedes usar PaddleOCR o combinar ambos. La aplicación web escucha en `127.0.0.1`. El modo streaming analiza la fuente HTTPS en memoria y guarda los fotogramas seleccionados como evidencia, las detecciones y las revisiones. El núcleo también se puede importar desde Python.
 

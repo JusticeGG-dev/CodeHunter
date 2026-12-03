@@ -49,3 +49,17 @@ Ejecuta estos comandos con el Python del entorno. Usa `.venv/bin/python` en macO
 | Prueba funcional | `-m codehunter.web --port 0 --data ruta-nueva-de-prueba` | Importa un clip corto y revisa el motor, la reproducción y el PNG desde Historial. |
 
 Para actualizar, cierra Workspace y conserva el entorno Python anterior y una copia de la carpeta de trabajos con el servidor detenido. Instala el SHA nuevo en otro entorno virtual. Ensaya primero con una carpeta de prueba y usa después la ruta de datos habitual. Para volver atrás, detén la instancia nueva y abre el entorno anterior con la copia de datos que guardaste. Ejecuta solo una instancia por carpeta de trabajos.
+
+## Instalar el paquete del candidato
+
+Si tienes el wheel del candidato y su archivo de hashes, comprueba el SHA-256 antes de instalarlo. Crea un entorno nuevo como en los ejemplos anteriores. Ejecuta los comandos con el Python de ese entorno.
+
+```sh
+python -m pip install bythron_codehunter-0.4.0a1-py3-none-any.whl
+python -m pip check
+python -m codehunter.web
+```
+
+En Ubuntu o Windows, instala el extra con `python -m pip install "bythron_codehunter-0.4.0a1-py3-none-any.whl[paddle]"`. Para usar MCP, añade el extra `mcp`. Importa un clip corto y confirma en Historial el motor efectivo y la evidencia original antes de migrar tus datos.
+
+Los subtítulos sincronizados están disponibles en el reproductor para vídeos compatibles que se analizaron con **Leer subtítulos de texto**. Usa el selector de subtítulos del reproductor o la preferencia en Ajustes. En archivos sin subtítulos de texto compatibles y trabajos en streaming sin copia local, consulta las evidencias del análisis.

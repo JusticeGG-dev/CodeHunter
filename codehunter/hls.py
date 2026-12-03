@@ -42,6 +42,7 @@ class Playlist:
     initialization_range: tuple[int, int] | None
     segment_durations: tuple[Fraction, ...]
     has_discontinuity: bool = False
+    epoch: int = 0
 
     @property
     def end_sequence(self):
@@ -86,8 +87,8 @@ def program_date_time(value):
         return ""
 
 
-def parse_playlist(data, url, *, allow_live=False, media_origins=(), stop_before_discontinuity=False):
-    """Accept unencrypted media playlists with a continuous timeline."""
+def parse_playlist(data, url, *, allow_live=False, media_origins=(), rendition=False, cursor=None):
+    """Parse an unencrypted playlist and expose only the epoch at a rendition cursor."""
     def invalid():
         return HLSError("hls_playlist", "La lista de reproducción HLS es inválida o supera sus límites.")
 
@@ -105,8 +106,12 @@ def parse_playlist(data, url, *, allow_live=False, media_origins=(), stop_before
     pending = None
     pending_range = None
     program_date = None
-    closed = has_discontinuity = False
-    independent = False
+    closed = independent = False
+    epoch = 0
+    epoch_declared = False
+    epochs = []
+    epoch_start = 0
+    mapped = False
     initialization = None
     initialization_range = None
     origin = https_origin(url)
@@ -147,13 +152,17 @@ def parse_playlist(data, url, *, allow_live=False, media_origins=(), stop_before
                 raise invalid()
         elif line == "#EXT-X-ENDLIST":
             closed = True
-        elif stop_before_discontinuity and line == "#EXT-X-DISCONTINUITY":
-            if not segments:
-                raise HLSError("hls_discontinuity", "Se alcanzó una frontera EXT-X-DISCONTINUITY sin sincronizar.")
-            has_discontinuity = True
-            closed = False
-            pending = pending_range = None
-            break
+        elif rendition and tag == "#EXT-X-DISCONTINUITY-SEQUENCE":
+            if epoch_declared or epoch_start or segments or epoch or not re.fullmatch(r"[0-9]{1,18}", value):
+                raise invalid()
+            epoch = int(value)
+            epoch_declared = True
+        elif rendition and line == "#EXT-X-DISCONTINUITY":
+            if len(segments) == epoch_start or pending is not None or pending_range is not None:
+                raise HLSError("hls_discontinuity", "La frontera EXT-X-DISCONTINUITY no tiene un segmento previo válido.")
+            epoch += 1
+            epoch_start = len(segments)
+            mapped = False
         elif line == "#EXT-X-INDEPENDENT-SEGMENTS":
             independent = True
         elif tag == "#EXT-X-PROGRAM-DATE-TIME":
@@ -169,12 +178,13 @@ def parse_playlist(data, url, *, allow_live=False, media_origins=(), stop_before
         elif tag == "#EXT-X-MAP":
             attributes = list(re.finditer(r'(URI|BYTERANGE)="([^"\r\n]+)"(?:,|$)', value))
             mapping = {attribute[1]: attribute[2] for attribute in attributes}
-            if (initialization is not None or segments or "URI" not in mapping or len(attributes) != len(mapping) or
+            if (mapped or len(segments) != epoch_start or "URI" not in mapping or len(attributes) != len(mapping) or
                     value.endswith(",") or "".join(attribute[0] for attribute in attributes) != value):
                 raise HLSError("hls_unsupported", "HLS requiere una única inicialización MP4 con atributos compatibles.")
             initialization = reference(mapping["URI"])
-            if "BYTERANGE" in mapping:
-                initialization_range = parse_range(mapping["BYTERANGE"], None, INITIALIZATION_LIMIT)
+            initialization_range = (parse_range(mapping["BYTERANGE"], None, INITIALIZATION_LIMIT)
+                                    if "BYTERANGE" in mapping else None)
+            mapped = True
         elif tag == "#EXT-X-BYTERANGE":
             if not value or pending_range is not None:
                 raise invalid()
@@ -195,6 +205,7 @@ def parse_playlist(data, url, *, allow_live=False, media_origins=(), stop_before
             segments.append(child)
             program_dates.append(program_date)
             segment_durations.append(pending)
+            epochs.append((epoch, initialization, initialization_range))
             duration += pending
             pending = None
             pending_range = None
@@ -203,15 +214,27 @@ def parse_playlist(data, url, *, allow_live=False, media_origins=(), stop_before
         raise HLSError("hls_live", "La lista HLS sigue abierta. Esta opción admite vídeos HLS grabados y finalizados.")
     if pending is not None or pending_range is not None or not segments or (not closed and target is None):
         raise invalid()
-    return Playlist(tuple(segments), duration, origin, initialization, sequence or 0, target, closed, independent,
-                    tuple(program_dates), tuple(ranges), initialization_range, tuple(segment_durations), has_discontinuity)
+    sequence = sequence or 0
+    start, end = 0, len(segments)
+    if rendition:
+        index = 0 if cursor is None else min(max(0, cursor - sequence), end - 1)
+        epoch, initialization, initialization_range = epochs[index]
+        while start < index and epochs[start][0] != epoch:
+            start += 1
+        end = next((position for position in range(index + 1, end) if epochs[position][0] != epoch), end)
+        duration = sum(segment_durations[start:end], Fraction(0))
+    has_discontinuity = end < len(segments) or epoch_start == len(segments)
+    return Playlist(tuple(segments[start:end]), duration, origin, initialization, sequence + start,
+                    target, closed and not has_discontinuity, independent, tuple(program_dates[start:end]),
+                    tuple(ranges[start:end]), initialization_range, tuple(segment_durations[start:end]),
+                    has_discontinuity, epochs[start][0])
 
 
-def read_playlist(manifest, *, allow_live=False, media_origins=(), stop_before_discontinuity=False):
+def read_playlist(manifest, *, allow_live=False, media_origins=(), rendition=False, cursor=None):
     try:
         effective_url = manifest.response.geturl()
         return parse_playlist(read_bounded(manifest, PLAYLIST_LIMIT), effective_url, allow_live=allow_live,
-                              media_origins=media_origins, stop_before_discontinuity=stop_before_discontinuity)
+                              media_origins=media_origins, rendition=rendition, cursor=cursor)
     except HLSError:
         raise
     except SourceError as error:
@@ -259,9 +282,9 @@ class HLSVideo:
     """Expose a sequential stream, with one part in memory."""
 
     def __init__(self, manifest, headers, checkpoint, *, allow_live=False, media_origins=(), webvtt=False,
-                 stop_before_discontinuity=False):
+                 rendition=False, cursor=None):
         self.playlist = read_playlist(manifest, allow_live=allow_live, media_origins=media_origins,
-                                      stop_before_discontinuity=stop_before_discontinuity)
+                                      rendition=rendition, cursor=cursor)
         self.segments = self.playlist.segments
         self.duration = self.playlist.duration
         self.origin = self.playlist.origin
