@@ -41,6 +41,7 @@ class Playlist:
     ranges: tuple[tuple[int, int] | None, ...]
     initialization_range: tuple[int, int] | None
     segment_durations: tuple[Fraction, ...]
+    has_discontinuity: bool = False
 
     @property
     def end_sequence(self):
@@ -85,7 +86,7 @@ def program_date_time(value):
         return ""
 
 
-def parse_playlist(data, url, *, allow_live=False, media_origins=()):
+def parse_playlist(data, url, *, allow_live=False, media_origins=(), stop_before_discontinuity=False):
     """Accept unencrypted media playlists with a continuous timeline."""
     def invalid():
         return HLSError("hls_playlist", "La lista de reproducción HLS es inválida o supera sus límites.")
@@ -104,7 +105,7 @@ def parse_playlist(data, url, *, allow_live=False, media_origins=()):
     pending = None
     pending_range = None
     program_date = None
-    closed = False
+    closed = has_discontinuity = False
     independent = False
     initialization = None
     initialization_range = None
@@ -146,6 +147,13 @@ def parse_playlist(data, url, *, allow_live=False, media_origins=()):
                 raise invalid()
         elif line == "#EXT-X-ENDLIST":
             closed = True
+        elif stop_before_discontinuity and line == "#EXT-X-DISCONTINUITY":
+            if not segments:
+                raise HLSError("hls_discontinuity", "Se alcanzó una frontera EXT-X-DISCONTINUITY sin sincronizar.")
+            has_discontinuity = True
+            closed = False
+            pending = pending_range = None
+            break
         elif line == "#EXT-X-INDEPENDENT-SEGMENTS":
             independent = True
         elif tag == "#EXT-X-PROGRAM-DATE-TIME":
@@ -196,14 +204,14 @@ def parse_playlist(data, url, *, allow_live=False, media_origins=()):
     if pending is not None or pending_range is not None or not segments or (not closed and target is None):
         raise invalid()
     return Playlist(tuple(segments), duration, origin, initialization, sequence or 0, target, closed, independent,
-                    tuple(program_dates), tuple(ranges), initialization_range, tuple(segment_durations))
+                    tuple(program_dates), tuple(ranges), initialization_range, tuple(segment_durations), has_discontinuity)
 
 
-def read_playlist(manifest, *, allow_live=False, media_origins=()):
+def read_playlist(manifest, *, allow_live=False, media_origins=(), stop_before_discontinuity=False):
     try:
         effective_url = manifest.response.geturl()
         return parse_playlist(read_bounded(manifest, PLAYLIST_LIMIT), effective_url, allow_live=allow_live,
-                              media_origins=media_origins)
+                              media_origins=media_origins, stop_before_discontinuity=stop_before_discontinuity)
     except HLSError:
         raise
     except SourceError as error:
@@ -250,8 +258,10 @@ def fragment_times(fragment):
 class HLSVideo:
     """Expose a sequential stream, with one part in memory."""
 
-    def __init__(self, manifest, headers, checkpoint, *, allow_live=False, media_origins=(), webvtt=False):
-        self.playlist = read_playlist(manifest, allow_live=allow_live, media_origins=media_origins)
+    def __init__(self, manifest, headers, checkpoint, *, allow_live=False, media_origins=(), webvtt=False,
+                 stop_before_discontinuity=False):
+        self.playlist = read_playlist(manifest, allow_live=allow_live, media_origins=media_origins,
+                                      stop_before_discontinuity=stop_before_discontinuity)
         self.segments = self.playlist.segments
         self.duration = self.playlist.duration
         self.origin = self.playlist.origin

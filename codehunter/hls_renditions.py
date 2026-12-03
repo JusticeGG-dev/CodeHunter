@@ -91,7 +91,11 @@ def open_renditions(urls, saved, *, batch_segments, idle_limit, media_origins, c
             readers[role] = LiveHLSVideo(manifest, headers, checkpoint,
                 max_segments=batch_segments if role == "video" else MAX_AUX_SEGMENTS,
                 idle_limit=idle_limit, cursor=saved[role]["next_sequence"] if saved else None,
-                media_origins=media_origins, resumable=role != "subtitles", webvtt=role == "subtitles")
+                media_origins=media_origins, resumable=role != "subtitles", webvtt=role == "subtitles",
+                stop_before_discontinuity=role == "video",
+                discontinuity_sequence=saved[role].get("discontinuity_sequence") if saved else None)
+        if readers[role].at_discontinuity():
+            raise HLSError("hls_discontinuity", "Se alcanzó una frontera EXT-X-DISCONTINUITY sin sincronizar.")
     return readers
 
 
@@ -100,13 +104,14 @@ def ahead(reader):
 
 
 def ended(reader):
-    return reader.playlist.closed and ahead(reader) == reader.playlist.end_sequence
+    return (not reader.at_discontinuity() and reader.playlist.closed
+            and ahead(reader) == reader.playlist.end_sequence)
 
 
 def segment(reader):
     data = reader.take_part()
     if not data:
-        if not ended(reader):
+        if not ended(reader) and not reader.at_discontinuity():
             raise HLSError("hls_rendition_limit", "La rendición está vacía o excede el límite de segmentos por lote.")
         return None
     index = ahead(reader) - 1 - reader.playlist.sequence
@@ -280,6 +285,8 @@ def read_rendition_batch(readers, positions, timing, checkpoint, recognition=Non
                 if role not in reported:
                     return verify_closed_renditions(readers)
                 cutoff = Fraction(state["until"])
+                if video.discontinuity_sequence is not None:
+                    state["discontinuity_sequence"] = video.discontinuity_sequence
             elif "until" not in state or Fraction(state["until"]) < cutoff - ALIGNMENT:
                 raise timeline_error("La rendición terminó antes de cubrir el lote de vídeo.")
     except (av.FFmpegError, UnicodeError) as error:

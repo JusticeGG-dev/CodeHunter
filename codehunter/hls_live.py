@@ -12,12 +12,16 @@ from .live_tracks import MAX_MULTITRACK_SEGMENTS, read_live_tracks
 
 class LiveHLSVideo(HLSVideo):
     def __init__(self, manifest, headers, checkpoint, *, max_segments, idle_limit, cursor=None, resumable=False,
-                 media_origins=(), webvtt=False):
+                 media_origins=(), webvtt=False, stop_before_discontinuity=False, discontinuity_sequence=None):
         if not 1 <= max_segments <= 600 or not 1 <= idle_limit <= 120:
             raise ValueError("El control admite de 1 a 600 segmentos y entre 1 y 120 segundos sin datos.")
         self.url = manifest.response.geturl()
         self.media_origins = frozenset(media_origins)
-        super().__init__(manifest, headers, checkpoint, allow_live=True, media_origins=self.media_origins, webvtt=webvtt)
+        self.stop_before_discontinuity = stop_before_discontinuity
+        self.discontinuity_sequence = discontinuity_sequence
+        super().__init__(manifest, headers, checkpoint, allow_live=True, media_origins=self.media_origins,
+                         webvtt=webvtt, stop_before_discontinuity=stop_before_discontinuity)
+        self.observe_discontinuity(self.playlist)
         self.resumable = resumable
         self.initialization_digest = None
         self.initialization_seconds = self.segment_seconds = 0.0
@@ -51,16 +55,32 @@ class LiveHLSVideo(HLSVideo):
             self.segment_seconds += elapsed
         return data
 
+    def observe_discontinuity(self, playlist):
+        if playlist.has_discontinuity:
+            announced = playlist.end_sequence
+            if self.discontinuity_sequence not in (None, announced):
+                raise HLSError("hls_discontinuity", "Cambió la frontera EXT-X-DISCONTINUITY anunciada.")
+            self.discontinuity_sequence = announced
+
+    def at_discontinuity(self):
+        return (self.discontinuity_sequence is not None and
+                self.start_sequence + self.segments_read >= self.discontinuity_sequence)
+
     def complete(self):
-        return (self.segments_read >= self.max_segments or
+        return (self.segments_read >= self.max_segments or self.at_discontinuity() or
                 (self.playlist.closed and self.start_sequence + self.segments_read >= self.playlist.end_sequence))
 
     def refresh(self):
         with HTTPSMedia(self.url, self.headers, self.checkpoint, streaming=False,
                         allowed_origin=self.origin, max_bytes=PLAYLIST_LIMIT) as manifest:
-            snapshot = read_playlist(manifest, allow_live=True, media_origins=self.media_origins)
+            snapshot = read_playlist(manifest, allow_live=True, media_origins=self.media_origins,
+                                     stop_before_discontinuity=self.stop_before_discontinuity)
         self.playlist_loads += 1
         previous = self.playlist
+        if snapshot.has_discontinuity and snapshot.sequence >= previous.sequence:
+            if snapshot.end_sequence < previous.end_sequence:
+                raise HLSError("hls_discontinuity", "Se anunció EXT-X-DISCONTINUITY dentro de un tramo previo.")
+            self.observe_discontinuity(snapshot)
         if snapshot.sequence < previous.sequence or snapshot.end_sequence < previous.end_sequence:
             return  # The origin or CDN returned an older snapshot.
         if self.resumable and not snapshot.independent:
