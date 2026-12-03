@@ -105,12 +105,13 @@ class Client:
                 headers["X-CodeHunter-Search-Profile"] = quote(json.dumps(profile, ensure_ascii=False))
             return self._request("POST", f"/jobs/file?{query}", body=video, headers=headers)["id"]
 
-    def import_url(self, url, *, authorized, acquisition="stream", source_type="direct", **options):
+    def import_url(self, url, *, authorized, acquisition="stream", source_type="direct", same_origin=False, **options):
         if authorized is not True:
             raise ValueError("Confirma el permiso para acceder a la fuente y analizarla.")
         body = json.dumps({**options, "url": url, "authorized": True,
                            "acquisition": acquisition, "source_type": source_type}).encode()
-        return self._request("POST", "/jobs/url", body=body, headers={"Content-Type": "application/json"})["id"]
+        path = "/jobs/url/same-origin" if same_origin else "/jobs/url"
+        return self._request("POST", path, body=body, headers={"Content-Type": "application/json"})["id"]
 
     def cancel(self, job_id):
         return self._request("POST", self._job_path(job_id) + "/cancel", body=b"{}")

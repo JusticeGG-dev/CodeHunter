@@ -33,7 +33,8 @@ class TestMCPPermissions(unittest.TestCase):
             access.submit(url, True, "vision")
         client.import_url.assert_not_called()
         identifier = access.submit("camera", True, "paddle")["job_id"]
-        client.import_url.assert_called_once_with(url, authorized=True, acquisition="stream", source_type="direct", engines="paddle")
+        client.import_url.assert_called_once_with(url, authorized=True, acquisition="stream", source_type="direct",
+                                              same_origin=True, engines="paddle")
         with self.assertRaises(ValueError):
             access.cancel("b" * 32, True)
         with self.assertRaises(ValueError):

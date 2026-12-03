@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import stat
 import time
 from contextlib import closing, contextmanager
 from fractions import Fraction
@@ -29,6 +30,14 @@ def monitor_store(path):
     except BlockingIOError:
         raise ValueError("Otro monitor usa este archivo de estado.") from None
     try:
+        try:
+            os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        except FileExistsError:
+            if os.name == "posix":
+                permissions = path.stat()
+                if (stat.S_ISREG(permissions.st_mode) and permissions.st_uid == os.geteuid()
+                        and permissions.st_mode & 0o077):
+                    path.chmod(permissions.st_mode & 0o700)
         with closing(sqlite3.connect(path)) as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS source (
