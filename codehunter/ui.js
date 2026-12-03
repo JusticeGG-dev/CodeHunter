@@ -16,6 +16,8 @@ const reasons = {
 };
 let subtitlePage = [];
 let speechPage = [];
+let visualPage = [];
+let visualReference = null;
 let relatedSubtitles = new Map();
 let speechEngine;
 let reviewing;
@@ -185,7 +187,10 @@ function fields() {
   $("detail-field").hidden = engine === "paddle";
   $("level").disabled = engine === "paddle";
   $("workers").disabled = engine !== "vision";
-  $("auxiliary-tracks").disabled = remote && $("acquisition").value === "stream";
+  const streaming = remote && $("acquisition").value === "stream";
+  $("auxiliary-tracks").disabled = streaming;
+  $("visual-settings").hidden = streaming;
+  $("visual-mode").disabled = streaming;
 }
 
 async function listJobs(preferred) {
@@ -279,6 +284,7 @@ function setJob(id) {
   $("timeline").replaceChildren();
   $("results").hidden = true;
   $("track-results").hidden = true;
+  $("visual-results").hidden = true;
   $("progress").hidden = true;
   $("cancel-job").hidden = true;
   $("analysis-status").textContent = "";
@@ -313,7 +319,8 @@ async function poll(id) {
         break;
       case "streaming":
       case "analyzing":
-        summary = job.observing_tracks ? "Examinando audio y subtítulos…" :
+        summary = job.observing_visual ? "Ejecutando la prueba visual experimental…" :
+          job.observing_tracks ? "Examinando audio y subtítulos…" :
           (job.state === "streaming" ? "Analizando en streaming · " : "Analizando · ") + (job.analyzed || 0) + " fotogramas analizados · " +
           (job.found || 0) + " apariciones";
         setProgress(job.duration_ms ? Math.min(99, 100 * job.position_ms / job.duration_ms) : null);
@@ -334,6 +341,7 @@ async function poll(id) {
         $("results").hidden = false;
         showWorkspace(job, result, route);
         showTracks(result.multimodal);
+        showVisual(result.visual, route);
         $("json-export").href = route + "/export.json";
         $("csv-export").href = route + "/export.csv";
         summary = "Análisis completado · " + result.analyzed + " / " + result.decoded +
@@ -434,6 +442,41 @@ function appendSubtitles() {
   }
   $("more-subtitles").hidden = list.children.length === subtitlePage.length;
 }
+
+function showVisual(report, route) {
+  const panel = $("visual-results");
+  panel.hidden = !report;
+  panel.open = false;
+  $("visual-list").replaceChildren();
+  visualPage = (report?.observations || []).map((row) => ({
+    ...row, href: route + "/visual/frames/" + row.image,
+  }));
+  if (report) {
+    const mode = report.engine === "image-reference" ? "Similitud del fotograma" : "Detección de objetos";
+    $("visual-result-status").textContent = report.state === "failed" ? report.error :
+      mode + " · " + report.frames_analyzed + " fotogramas examinados" +
+      (report.coverage_limited ? " · Se muestran los primeros 300 fotogramas analizados." : "");
+  }
+  appendVisual();
+}
+
+function appendVisual() {
+  const list = $("visual-list");
+  for (const row of visualPage.slice(list.children.length, list.children.length + 20)) {
+    const objects = row.objects.map((item) =>
+      (item.label === "image reference" ? "Similitud" : item.label) + " " + percent(item.score));
+    appendTimedItem(list, [timecode(row.timestamp_ms), ...objects].join(" · "), row.timestamp_ms);
+    const evidence = document.createElement("a");
+    evidence.href = row.href;
+    evidence.target = "_blank";
+    evidence.rel = "noopener";
+    evidence.textContent = "Fotograma original";
+    list.lastElementChild.append(" · ", evidence);
+  }
+  $("more-visual").hidden = list.children.length === visualPage.length;
+}
+
+$("more-visual").addEventListener("click", appendVisual);
 
 function appendTimedItem(list, text, timestamp) {
   const item = document.createElement("li");
@@ -617,6 +660,15 @@ function showAppearance(row) {
   $("get-clip").hidden = !hasClip || row.timestamp_ms == null;
   $("get-clip").disabled = false;
 }
+
+$("use-visual-reference").addEventListener("click", () => {
+  visualReference = reviewing.job + "/frames/" + reviewing.row.image;
+  $("visual-reference-mode").disabled = false;
+  $("visual-mode").value = "reference";
+  $("visual-reference-status").textContent = "Referencia seleccionada · " + timecode(reviewing.row.timestamp_ms);
+  $("review").close();
+  location.hash = "import";
+});
 
 function profileLines(id) {
   return [...new Set($(id).value.split(/\r?\n/).map((text) => text.trim()).filter(Boolean))];
@@ -831,6 +883,10 @@ $("import").addEventListener("submit", async (event) => {
     config.modalities = options
       .filter(([id]) => $(id).checked).map(([, modality]) => modality).join(",");
   }
+  if (!$("visual-mode").disabled && $("visual-mode").value) {
+    config.visual_mode = $("visual-mode").value;
+    if (config.visual_mode === "reference") config.visual_reference = visualReference;
+  }
   $("start").disabled = true;
   $("import-status").textContent = "Preparando vídeo…";
   try {
@@ -872,6 +928,7 @@ $("start").disabled = true;
     if (recommendedOCR) $("automatic-ocr").textContent = "Automático · " + names[recommendedOCR];
     fields();
     speechEngine = session.speech_engine;
+    $("visual-objects-mode").disabled = !session.visual_objects;
     $("speech-field").hidden = $("speech-engine-description").hidden = !speechEngine;
     if (speechEngine) $("speech-engine-description").textContent = "Motor de voz local · " + speechEngine;
     $("queue-policy").textContent = session.parallel_jobs === 2

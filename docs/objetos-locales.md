@@ -21,7 +21,7 @@ El vídeo sintético cambia posición y escala de dos fotos y contiene cuatro fo
 python -m tests.benchmark_visual ./object_detection_yolox_2022nov.onnx ./astronaut.png ./chelsea.png
 ```
 
-El registro conserva los hashes de los pesos, caudal, tiempo CPU y rectángulos por recorrido. El caudal incluye decodificación, inferencia y PNG. El control funciona por CLI y Python, fuera de Workspace. Las referencias visuales y su combinación con texto requieren una evaluación de recuperación con más vídeos anotados. [Mediciones](mediciones/wave-5-objetos.json)
+El registro conserva los hashes de los pesos, caudal, tiempo CPU y rectángulos por recorrido. El caudal incluye decodificación, inferencia y PNG. El control funciona por CLI y Python. Workspace puede ejecutarlo como opción experimental. Las referencias visuales y su combinación con texto requieren una evaluación de recuperación con más vídeos anotados. [Mediciones](mediciones/wave-5-objetos.json)
 
 ## Referencia de imagen experimental
 
@@ -29,4 +29,16 @@ El registro conserva los hashes de los pesos, caudal, tiempo CPU y rectángulos 
 python -m codehunter.visual video.mp4 ./coincidencias --reference referencia.png --frames 300
 ```
 
-Este control opcional puntúa el parecido de fotogramas completos mediante una representación pequeña de color y bordes, con un umbral de similitud inicial de 0,90. Usa la orientación EXIF de la referencia. Los resultados conservan el PTS y el PNG original del fotograma. La caja de una referencia representa todo el fotograma y su puntuación indica similitud, mientras la caja de YOLOX ubica un objeto. En un control simple coincidieron la referencia exacta y una versión redimensionada con brillo modificado. Aún requiere evaluar cambios de encuadre, escenas parecidas y falsos positivos antes de incorporarlo a Workspace.
+Este control opcional puntúa el parecido de fotogramas completos mediante una representación pequeña de color y bordes, con un umbral de similitud inicial de 0,90. Usa la orientación EXIF de la referencia. Los resultados conservan el PTS y el PNG original del fotograma. La caja de una referencia representa todo el fotograma y su puntuación indica similitud, mientras la caja de YOLOX ubica un objeto. En un control simple coincidieron la referencia exacta y una versión redimensionada con brillo modificado. La calidad con cambios de encuadre y escenas parecidas requiere un corpus más amplio antes de promover esta opción.
+
+## Pruebas opcionales en Workspace
+
+```sh
+python -m codehunter.web --object-model ./yolox.onnx
+```
+
+Para detectar objetos, configura el modelo local y sus dependencias OpenCV y NumPy. Selecciona **Detectar objetos** en **Prueba visual experimental** al crear un trabajo con archivo local o descarga completa.
+
+Para buscar un fotograma parecido, abre una aparición OCR de un trabajo terminado y elige **Usar fotograma como referencia visual**. El siguiente trabajo usa ese PNG como referencia de fotograma completo. El resultado presenta la similitud como una puntuación distinta de la confianza OCR. En ambos modos, el panel visual muestra las marcas temporales y permite abrir el PNG original. Los recuadros experimentales se conservan en el resultado JSON. La prueba visual analiza un máximo de 300 fotogramas y deja disponible el resultado OCR aunque el adaptador visual falle.
+
+El control local con Chrome a 390 px, PaddleOCR y YOLOX detectó una persona en cuatro fotogramas de una muestra propia generada a partir de una imagen del corpus visual. Reutilizó una evidencia OCR como referencia del segundo trabajo y recuperó cuatro coincidencias. Se comprobó el PNG por HTTP y se conservó el resultado OCR. El control mide la integración en el navegador. La precisión general y la evaluación de rectángulos requieren un corpus anotado más amplio.
