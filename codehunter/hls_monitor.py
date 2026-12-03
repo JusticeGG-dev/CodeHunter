@@ -14,7 +14,7 @@ from .acquisition import SourceError, TransportError, https_url
 from .evidence_lock import lock_workspace
 from .hls import HLSError, configured_media_origin
 from .hls_live import probe
-from .hls_renditions import ROLES, open_renditions, read_rendition_batch
+from .hls_renditions import ROLES, open_renditions, prepare_epoch, read_rendition_batch
 from .live_tracks import clock_deltas, presentation
 
 
@@ -134,21 +134,44 @@ def run_rendition_monitor(urls, path, *, batch_segments, idle_limit, batches, ch
                                       media_origins=media_origins, checkpoint=checkpoint)
             if proposed is None:
                 positions = {role: {"next_sequence": reader.start_sequence} for role, reader in readers.items()}
-                proposed = {"positions": positions, "timing": {"open": any(
-                    not reader.playlist.closed for reader in readers.values())}}
+                proposed = {"positions": positions, "timing": {
+                    "open": any(not reader.playlist.closed for reader in readers.values()),
+                    "epoch": readers["video"].playlist.epoch,
+                }}
                 checkpoint()
                 with db:
                     db.execute("INSERT INTO source(id, fingerprint, cursor) VALUES (1, ?, ?)",
                                (fingerprint, str(positions["video"]["next_sequence"])))
                     stable = json.dumps(proposed)
                     db.execute("INSERT INTO rendition_state VALUES (1, ?)", (stable,))
+            transition = prepare_epoch(readers, proposed["positions"], proposed["timing"])
             recognition = recognition_factory() if recognition_factory else None
-            return read_rendition_batch(readers, proposed["positions"], proposed["timing"], checkpoint, recognition), proposed
+            result = read_rendition_batch(readers, proposed["positions"], proposed["timing"], checkpoint, recognition)
+            if result is not None and transition is not None:
+                result["epoch_transition"] = transition
+            return result, proposed
+
+        def await_epoch():
+            deadline = time.monotonic() + idle_limit
+            while True:
+                checkpoint()
+                try:
+                    return read()
+                except HLSError as error:
+                    if error.code != "hls_epoch_pending":
+                        raise
+                    pause = min(0.5, deadline - time.monotonic())
+                    if pause <= 0:
+                        raise HLSError("hls_discontinuity", str(error)) from None
+                    until = time.monotonic() + pause
+                    while (remaining := until - time.monotonic()) > 0:
+                        checkpoint()
+                        time.sleep(min(0.05, remaining))
 
         count = 0
         while batches is None or count < batches:
             started = time.monotonic()
-            (result, proposed), reconnects = read_with_recovery(read, checkpoint)
+            (result, proposed), reconnects = read_with_recovery(await_epoch, checkpoint)
             if result is None:
                 checkpoint()
                 with db:

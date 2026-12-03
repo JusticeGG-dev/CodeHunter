@@ -92,11 +92,60 @@ def open_renditions(urls, saved, *, batch_segments, idle_limit, media_origins, c
                 max_segments=batch_segments if role == "video" else MAX_AUX_SEGMENTS,
                 idle_limit=idle_limit, cursor=saved[role]["next_sequence"] if saved else None,
                 media_origins=media_origins, resumable=role != "subtitles", webvtt=role == "subtitles",
-                stop_before_discontinuity=role == "video",
-                discontinuity_sequence=saved[role].get("discontinuity_sequence") if saved else None)
-        if readers[role].at_discontinuity():
-            raise HLSError("hls_discontinuity", "Se alcanzó una frontera EXT-X-DISCONTINUITY sin sincronizar.")
+                rendition=True)
     return readers
+
+
+def prepare_epoch(readers, positions, timing):
+    """Allow a new decoder clock only when all cursor boundaries are evidenced."""
+    video = readers["video"]
+    epoch = video.playlist.epoch
+    previous_epoch = timing.get("epoch", 0)
+
+    def discontinuity():
+        return HLSError("hls_discontinuity", "La frontera EXT-X-DISCONTINUITY requiere sincronización de las tres rendiciones.")
+
+    def pending(reader):
+        return not reader.playlist.closed and reader.playlist.end_sequence == reader.start_sequence
+
+    waiting = "La lista aún no publicó el primer segmento de la nueva época."
+
+    if epoch == previous_epoch:
+        for role, reader in readers.items():
+            boundary = positions[role].get("discontinuity_sequence")
+            if boundary is not None and reader.playlist.epoch == epoch:
+                reader.remember_discontinuity(boundary)
+        if video.at_discontinuity() and video.playlist.has_discontinuity and pending(video):
+            raise HLSError("hls_epoch_pending", waiting)
+        if video.at_discontinuity() or (video.discontinuity_sequence is None and any(
+                reader.playlist.epoch != epoch or reader.discontinuity_sequence is not None
+                for role, reader in readers.items() if role != "video")):
+            raise discontinuity()
+        return None
+
+    if (epoch != previous_epoch + 1 or not timing.get("wall_anchor") or
+            positions["subtitles"].get("pending_cues")):
+        raise discontinuity()
+    previous_end = Fraction(positions["video"]["until"])
+    native_anchor = Fraction(timing["native_anchor"])
+    wall_anchor = timing["wall_anchor"]
+    boundary_date = video.playlist.program_date_times[0]
+    for role, reader in readers.items():
+        state = positions[role]
+        snapshot = reader.playlist
+        if snapshot.epoch == previous_epoch and pending(reader):
+            raise HLSError("hls_epoch_pending", waiting)
+        date = snapshot.program_date_times[0]
+        if (snapshot.epoch != epoch or snapshot.sequence != reader.start_sequence or not date or
+                reader.start_sequence != state.get("discontinuity_sequence", reader.start_sequence) or
+                abs(wall_delta(date, wall_anchor) + native_anchor - previous_end) > ALIGNMENT or
+                "until" not in state or abs(Fraction(state["until"]) - previous_end) > ALIGNMENT):
+            raise discontinuity()
+    for role, reader in readers.items():
+        positions[role] = {"next_sequence": reader.start_sequence}
+    timing.clear()
+    timing.update(open=True, epoch=epoch)
+    return {"from": previous_epoch, "to": epoch, "utc": boundary_date}
 
 
 def ahead(reader):
@@ -252,8 +301,10 @@ def read_rendition_batch(readers, positions, timing, checkpoint, recognition=Non
                         break
                     if Fraction(state["until"]) > cutoff + ALIGNMENT:
                         raise timeline_error("Una rendición termina más tarde que el vídeo.")
+                if reader.playlist.epoch != timing.get("epoch", 0):
+                    raise HLSError("hls_discontinuity", "Una rendición cambió de época antes de cubrir el lote de vídeo.")
                 if reader.complete():
-                    if role == "video":
+                    if role == "video" or reader.at_discontinuity():
                         break
                     raise HLSError("hls_rendition_limit", "La rendición superó el límite de segmentos por lote.")
                 if role != "subtitles" and initialization is None:
@@ -281,12 +332,12 @@ def read_rendition_batch(readers, positions, timing, checkpoint, recognition=Non
                 else:
                     captions.extend(new_cues(state, read_cues(data, start, end, checkpoint), end, budget))
                 state.update(next_sequence=ahead(reader), until=str(end))
+            if reader.playlist.epoch == timing.get("epoch", 0) and reader.discontinuity_sequence is not None:
+                state["discontinuity_sequence"] = reader.discontinuity_sequence
             if role == "video":
                 if role not in reported:
                     return verify_closed_renditions(readers)
                 cutoff = Fraction(state["until"])
-                if video.discontinuity_sequence is not None:
-                    state["discontinuity_sequence"] = video.discontinuity_sequence
             elif "until" not in state or Fraction(state["until"]) < cutoff - ALIGNMENT:
                 raise timeline_error("La rendición terminó antes de cubrir el lote de vídeo.")
     except (av.FFmpegError, UnicodeError) as error:
@@ -321,6 +372,7 @@ def read_rendition_batch(readers, positions, timing, checkpoint, recognition=Non
     return {"segments": video.segments_read, "decoded_frames": video_track["units"],
             "first": video_track["first"], "last": video_track["last"],
             "start_sequence": video.start_sequence, "next_sequence": ahead(video),
+            "epoch": timing.get("epoch", 0),
             "program_date_time": {"first_segment_utc": video.program_dates[0] or None,
                                   "last_segment_utc": video.program_dates[-1] or None},
             "rendition_cursors": {role: row["next_sequence"] for role, row in positions.items()},
