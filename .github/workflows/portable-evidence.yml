@@ -12,6 +12,7 @@ on:
       - "codehunter/hls.py"
       - "codehunter/hls_live.py"
       - "codehunter/hls_monitor.py"
+      - "codehunter/live_notify.py"
       - "codehunter/hls_renditions.py"
       - "codehunter/live_recognition.py"
       - "codehunter/speech.py"
@@ -21,6 +22,7 @@ on:
       - "tests/test_hls.py"
       - "tests/test_hls_live.py"
       - "tests/test_live_tracks.py"
+      - "tests/test_live_notify.py"
       - "tests/test_hls_renditions.py"
       - "tests/test_live_recognition.py"
       - "tests/test_portable_evidence.py"
@@ -43,7 +45,7 @@ jobs:
       - run: python -m pip install .
       - run: python -m unittest -v tests.test_portable_evidence
       - name: Verify bounded HTTPS HLS acquisition
-        run: python -m unittest -v tests.test_hls tests.test_hls_live
+        run: python -m unittest -v tests.test_hls tests.test_hls_live tests.test_live_notify
       - name: Install the pinned fixture encoder
         run: |
           python -m pip install imageio-ffmpeg==0.6.0
