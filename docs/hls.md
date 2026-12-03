@@ -90,6 +90,8 @@ Cada lote actualiza en una sola transacción el evento y los tres cursores. Una 
 
 El control grabado de Apple usó dos ejecuciones, 360 fotogramas, 575.488 muestras de audio por canal y 12 subtítulos alineados. La prueba local usó listas con secuencias 100, 700 y 3 y duraciones diferentes. Tras detener el proceso durante la adquisición de audio, reabrió los tres cursores del lote incompleto y confirmó un único evento. No se ha medido este modo con un directo externo que ofrezca las tres rendiciones elegibles. [Muestras públicas de Apple](https://developer.apple.com/streaming/examples/)
 
+En **Directos**, abre **Pistas del último lote** para revisar el próximo segmento de cada rendición. Cuando el registro contiene resultados de reconocimiento experimental, la vista muestra el recuento del último lote y algunas lecturas OCR e hipótesis de voz. El evento completo, con sus marcas de tiempo originales y sus límites, sigue disponible desde el SDK y MCP.
+
 ### OCR y voz incrementales de forma experimental
 
 En el monitor de listas separadas puedes añadir `--ocr-engine vision` en macOS o `--ocr-engine paddle` con los modelos locales disponibles. Para voz, añade `--speech-engine whisper.cpp --speech-binary ./whisper-cli --speech-model ./modelo.bin --speech-language es`. Si tienes Vosk, usa `--speech-engine vosk --speech-model ./modelo-vosk`. Puedes activar los dos motores a la vez. El monitor guarda sus resultados opcionales en `recognition` en los mismos eventos locales del SDK y de MCP.
