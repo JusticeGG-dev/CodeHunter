@@ -45,9 +45,16 @@ function currentView() {
   return ["home", "import", "analysis", "history", "queue", "live", "profiles", "engines-view"].includes(view) ? view : "home";
 }
 
+function focusView() {
+  const page = $(currentView());
+  page.tabIndex = -1;
+  page.focus();
+}
+
 function showView() {
   const view = currentView();
   for (const page of document.querySelectorAll("[data-view]")) page.hidden = page.id !== view;
+  $("skip-navigation").href = "#" + view;
   for (const link of $("workspace-nav").querySelectorAll("a")) {
     if (link.hash === "#" + view) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -940,7 +947,14 @@ $("import").addEventListener("submit", async (event) => {
   }
 });
 
-window.addEventListener("hashchange", showView);
+$("skip-navigation").addEventListener("click", (event) => {
+  event.preventDefault();
+  focusView();
+});
+window.addEventListener("hashchange", () => {
+  showView();
+  focusView();
+});
 showView();
 try {
   profiles = JSON.parse(localStorage.getItem(profileKey) || "[]");
