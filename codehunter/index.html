@@ -9,6 +9,7 @@
 </head>
 <body>
 <main>
+  <a id="skip-navigation" class="skip-navigation" href="#home">Saltar al contenido</a>
   <header class="masthead">
     <h1>CodeHunter</h1>
     <nav id="workspace-nav" aria-label="Espacio de trabajo">
@@ -36,7 +37,7 @@
     <p id="home-state" role="status"></p>
     <ul id="home-list" class="job-list"></ul>
   </section>
-  <form id="import" data-view hidden>
+  <form id="import" data-view aria-label="Nuevo análisis" hidden>
     <fieldset>
       <legend>Importar vídeo</legend>
       <label>Origen
@@ -190,7 +191,7 @@
     <p id="live-state" role="status"></p>
     <ul id="live-list" class="job-list"></ul>
   </section>
-  <div id="analysis" data-view hidden>
+  <div id="analysis" data-view role="region" aria-label="Análisis guardados" hidden>
   <section aria-label="Seleccionar análisis">
     <label>Análisis guardados <select id="jobs"></select></label>
     <div id="analysis-status" role="status"></div>

@@ -9,6 +9,12 @@
 }
 body { margin: 0; background: var(--canvas); color: var(--ink); }
 main { max-width: 86rem; margin: auto; padding: 1rem 1.25rem 3rem; }
+.skip-navigation {
+  position: absolute; z-index: 2; inset-block-start: .5rem; inset-inline-start: .75rem;
+  padding: .5rem .75rem; border-radius: .35rem; color: var(--surface); background: var(--accent);
+}
+.skip-navigation:not(:focus) { clip-path: inset(50%); }
+[data-view]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .masthead { display: flex; flex-wrap: wrap; align-items: baseline; gap: .75rem 1.75rem; margin-bottom: 1rem; }
 .masthead nav { display: flex; flex-wrap: wrap; gap: .3rem .6rem; }
 .masthead nav a { padding: .3rem .5rem; border-radius: .35rem; }
