@@ -21,7 +21,7 @@ def process_sample(pid):
     return int(rss) * 1024, cpu_seconds
 
 
-def measure(directory, videos, parallel_jobs):
+def measure(directory, videos, parallel_jobs, **job_options):
     directory.mkdir(parents=True)
     with fixture_origin(directory, {}) as (origin, cert):
         app = App(origin, cert, directory, parallel_jobs=parallel_jobs)
@@ -38,7 +38,7 @@ def measure(directory, videos, parallel_jobs):
         try:
             _, cpu_before = process_sample(app.process.pid)
             started = time.monotonic()
-            ids = [app.local(video) for video in videos]
+            ids = [app.local(video, **job_options) for video in videos]
             overlap = False
             while True:
                 states = [app.get(f"/jobs/{job}")["state"] for job in ids]

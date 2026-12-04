@@ -25,6 +25,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from . import __version__
 from .acquisition import MAX_SOURCE, Cancelled, HTTPSMedia, download, https_origin, https_url, resolve_page
+from .benchmark_lab import load_reports
 from .core import default_registry, scan, settings
 from .decoding import FORMATS, DecodeError
 from .evidence_lock import lock_workspace
@@ -506,6 +507,9 @@ class Handler(BaseHTTPRequestHandler):
                 session["speech_engine"] = self.jobs.speech_engine.name
             self.json(session)
             return
+        if route == "/benchmarks":
+            self.json(getattr(self.server, "benchmark_reports", []))
+            return
         if route == "/jobs":
             states = [self.jobs.status(path.parent) for path in self.jobs.root.glob("*/job.json")]
             self.json(sorted(states, key=lambda item: item["created"], reverse=True))
@@ -765,6 +769,8 @@ def main():
                         help="Límites de admisión de Workspace. No cambia la configuración OCR de los trabajos.")
     parser.add_argument("--ocr-worker-budget", type=int, help="Máximo total de trabajadores OCR (1–4).")
     parser.add_argument("--ocr-cache-budget-mib", type=int, help="Reserva total para caché exacta (0–512 MiB).")
+    parser.add_argument("--benchmark-report", action="append", default=[], type=Path, metavar="JSON",
+                        help="Mostrar en Laboratorio un informe local generado fuera de Workspace.")
     parser.add_argument("--object-model", type=Path, help="Modelo ONNX local de YOLOX para la opción experimental.")
     parser.add_argument("--speech-engine", choices=("whisper.cpp", "vosk"))
     parser.add_argument("--speech-model", type=Path)
@@ -810,11 +816,16 @@ def main():
             parser.error("Configura cada monitor con un ID único y una ruta SQLite, por ejemplo camara=directo.sqlite3.")
         monitors[identifier] = Path(path).resolve()
     try:
+        benchmark_reports = load_reports(args.benchmark_report)
+    except ValueError as error:
+        parser.error(str(error))
+    try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     except OSError as error:
         parser.error(f"No se pudo abrir el puerto local ({error}). Puedes usar --port 0.")
     with server:
         server.monitors = monitors
+        server.benchmark_reports = benchmark_reports
         try:
             server.jobs = Jobs(args.data.resolve(), parallel_jobs=args.parallel_jobs,
                                speech_engine=speech_engine, speech_language=args.speech_language, budget=budget,

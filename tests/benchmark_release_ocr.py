@@ -62,21 +62,21 @@ def make_clip(path):
     encode(path, *SIZE, FPS, images(), 18)
 
 
-def decode_only(path):
+def decode_only(path, frames=FRAMES, width=SIZE[0]):
     began = perf_counter()
     with decoded_video(path, lambda: None) as video:
         originals = [(frame.pts, str(frame.time_base)) for frame in video.frames]
     decode_seconds = perf_counter() - began
     began = perf_counter()
     with decoded_video(path, lambda: None) as video:
-        converted = sum(display_image(frame).width == SIZE[0] for frame in video.frames)
+        converted = sum(display_image(frame).width == width for frame in video.frames)
     convert_seconds = perf_counter() - began
-    assert len(originals) == converted == FRAMES
-    return {"pts": originals, "decode_fps": FRAMES / decode_seconds,
-            "decode_plus_rgb_fps": FRAMES / convert_seconds}
+    assert len(originals) == converted == frames
+    return {"pts": originals, "decode_fps": frames / decode_seconds,
+            "decode_plus_rgb_fps": frames / convert_seconds}
 
 
-def evaluate(path, output, config):
+def evaluate(path, output, config, frames=FRAMES, targets=TARGETS):
     durations = []
     registry = default_registry()
     build = registry.build
@@ -97,10 +97,10 @@ def evaluate(path, output, config):
     with patch.object(registry, "build", side_effect=timed_engine):
         result = scan(path, output, config, registry=registry)
     assert len(durations) == result["ocr_frames"]
-    assert result["decoded"] == result["analyzed"] == FRAMES and result["skipped_frames"] == 0
+    assert result["decoded"] == result["analyzed"] == frames and result["skipped_frames"] == 0
     observed = {(row["text"], frame) for row in result["detections"]
                 for frame in range(row["first_frame"], row["last_frame"] + 1)}
-    wanted = {(text, frame) for text, start, count, _, _ in TARGETS for frame in range(start, start + count)}
+    wanted = {(text, frame) for text, start, count, _, _ in targets for frame in range(start, start + count)}
     matched = observed & wanted
     extra, missed = observed - wanted, wanted - observed
     evidence = {item.name: hashlib.sha256(item.read_bytes()).hexdigest()
@@ -110,7 +110,7 @@ def evaluate(path, output, config):
         "ocr_frames": result["ocr_frames"], "reused_frames": result["reused_frames"], "metrics": result["metrics"],
         "ocr_mean_call_ms": 1000 * sum(durations) / len(durations),
         "ocr_fps_per_serial_call_time": len(durations) / sum(durations),
-        "appearance_recall": len({text for text, _ in matched}) / len(TARGETS),
+        "appearance_recall": len({text for text, _ in matched}) / len(targets),
         "frame_precision": len(matched) / len(observed) if observed else None,
         "frame_recall": len(matched) / len(wanted),
         "frame_true_positives": len(matched), "frame_false_positives": sorted(extra),
