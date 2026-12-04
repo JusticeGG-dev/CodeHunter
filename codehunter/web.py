@@ -5,6 +5,7 @@ import io
 import json
 import mimetypes
 import os
+import platform
 import re
 import secrets
 import shutil
@@ -14,6 +15,7 @@ import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.util import find_spec
 from pathlib import Path
@@ -29,6 +31,7 @@ from .evidence_lock import lock_workspace
 from .engines import recommended_ocr
 from .hls import HLSError, HLSVideo, is_hls
 from .hls_monitor import event_window, monitor_summary
+from .resources import ResourceBudget, suggested_budget
 from .results import group_detections, read_json, write_json
 from .search import tokens
 from .speech import VoskCPU, WhisperCPP
@@ -66,9 +69,18 @@ def remote_decode_failure(error, media, source_type, streaming):
     return {"error_code": "remote_video_decode", "error": str(error)}
 
 
+@dataclass(frozen=True)
+class RunningJob:
+    cancelled: threading.Event
+    exclusive: bool
+    config: dict
+
+
 class Jobs:
-    def __init__(self, root, parallel_jobs=1, *, speech_engine=None, speech_language="auto", object_model=None):
+    def __init__(self, root, parallel_jobs=1, *, speech_engine=None, speech_language="auto", object_model=None,
+                 budget=ResourceBudget()):
         self.root = root
+        self.budget = budget
         self.state_files = threading.Lock()
         root.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
@@ -98,6 +110,9 @@ class Jobs:
         self.clip_lock = threading.Lock()
 
     def create(self, name, config, state, acquisition=None, *, visual=None):
+        if not self.budget.allows((config,)):
+            raise ValueError(f"El trabajo supera el presupuesto de Workspace ({self.budget.workers} trabajadores OCR, "
+                             f"{self.budget.cache_mib} MiB para la caché exacta).")
         directory = self.root / uuid.uuid4().hex
         directory.mkdir(mode=0o700)
         job = dict(id=directory.name, name=name, config=config, state=state, created=time.time())
@@ -177,11 +192,13 @@ class Jobs:
             config = job["config"]
             exclusive = (config["engines"] != ["vision"] or config["workers"] != 1 or
                          "speech" in config.get("modalities", ()) or bool(job.get("visual")))
-            if self.active and (exclusive or any(running[1] for running in self.active.values())):
+            if self.active and (exclusive or any(running.exclusive for running in self.active.values())):
+                break
+            if not self.budget.allows([config, *(running.config for running in self.active.values())]):
                 break
             del self.pending[job_id]
             event = threading.Event()
-            self.active[job_id] = (event, exclusive)
+            self.active[job_id] = RunningJob(event, exclusive, config)
             self.executor.submit(self.run, directory, job, event, url, source_type, queued_at,
                                  allowed_origin=allowed_origin)
 
@@ -189,7 +206,7 @@ class Jobs:
         with self.lifecycle:
             job = self.read_job(directory)
             active = self.active.get(job["id"])
-            if active and job["state"] in BUSY and active[0].is_set():
+            if active and job["state"] in BUSY and active.cancelled.is_set():
                 job["state"] = "cancelling"
             return job
 
@@ -203,7 +220,7 @@ class Jobs:
             active = self.active.get(job["id"])
             if active is None or job["state"] not in BUSY:
                 return job["state"]
-            active[0].set()
+            active.cancelled.set()
             return "cancelling"
 
     def cancel_waiting(self, directory, job):
@@ -213,8 +230,8 @@ class Jobs:
     def shutdown(self):
         with self.lifecycle:
             self.stopping = True
-            for event, _ in self.active.values():
-                event.set()
+            for running in self.active.values():
+                running.cancelled.set()
             for directory, job, *_ in self.pending.values():
                 self.cancel_waiting(directory, job)
             self.pending.clear()
@@ -483,7 +500,8 @@ class Handler(BaseHTTPRequestHandler):
                        "recommended_ocr": recommended_ocr(),
                        "visual_objects": self.jobs.object_model is not None,
                        "version": __version__, "mcp_available": find_spec("mcp") is not None,
-                       "monitor_count": len(getattr(self.server, "monitors", {}))}
+                       "monitor_count": len(getattr(self.server, "monitors", {})),
+                       "resource_budget": asdict(self.jobs.budget)}
             if self.jobs.speech_engine is not None:
                 session["speech_engine"] = self.jobs.speech_engine.name
             self.json(session)
@@ -743,6 +761,10 @@ def main():
     parser.add_argument("--data", type=Path, default=Path(".codehunter"))
     parser.add_argument("--parallel-jobs", type=int, choices=(1, 2), default=1,
                         help="Límite experimental de trabajos Vision con un trabajador cada uno.")
+    parser.add_argument("--resource-profile", choices=("default", "conservative", "auto"), default="default",
+                        help="Límites de admisión de Workspace. No cambia la configuración OCR de los trabajos.")
+    parser.add_argument("--ocr-worker-budget", type=int, help="Máximo total de trabajadores OCR (1–4).")
+    parser.add_argument("--ocr-cache-budget-mib", type=int, help="Reserva total para caché exacta (0–512 MiB).")
     parser.add_argument("--object-model", type=Path, help="Modelo ONNX local de YOLOX para la opción experimental.")
     parser.add_argument("--speech-engine", choices=("whisper.cpp", "vosk"))
     parser.add_argument("--speech-model", type=Path)
@@ -752,6 +774,18 @@ def main():
     parser.add_argument("--monitor", action="append", default=[], metavar="ID=SQLITE",
                         help="Mostrar un registro local del monitor HLS en Directos.")
     args = parser.parse_args()
+    base_budget = ResourceBudget()
+    if args.resource_profile == "conservative":
+        base_budget = ResourceBudget(1, 0)
+    elif args.resource_profile == "auto":
+        from .hardware import physical_memory, process_cpu_count
+
+        base_budget = suggested_budget(process_cpu_count() or os.cpu_count(), physical_memory(platform.system()))
+    try:
+        budget = ResourceBudget(args.ocr_worker_budget if args.ocr_worker_budget is not None else base_budget.workers,
+                                args.ocr_cache_budget_mib if args.ocr_cache_budget_mib is not None else base_budget.cache_mib)
+    except ValueError as error:
+        parser.error(str(error))
     if shutil.which("ffmpeg") is None:
         parser.error("FFmpeg no está en PATH. Instala FFmpeg para tu sistema.")
     if args.object_model is not None and not args.object_model.is_file():
@@ -783,7 +817,7 @@ def main():
         server.monitors = monitors
         try:
             server.jobs = Jobs(args.data.resolve(), parallel_jobs=args.parallel_jobs,
-                               speech_engine=speech_engine, speech_language=args.speech_language,
+                               speech_engine=speech_engine, speech_language=args.speech_language, budget=budget,
                                object_model=args.object_model.resolve() if args.object_model is not None else None)
         except ValueError as error:
             parser.error(str(error))

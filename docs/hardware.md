@@ -8,6 +8,28 @@ The report includes the system, architecture, logical CPU count, physical memory
 
 The inventory runs locally and leaves engine selection and scan settings to the caller. The Linux and Windows checks cover the inventory command. Full analysis, engine quality and other platform behavior have their own acceptance tests.
 
+## Runtime checks and admission profiles
+
+The inventory includes a CPU name and display adapters when the operating system can report them. Linux uses the PCI identities available under DRM sysfs. Windows and macOS report adapter names. Adapter presence is distinct from acceleration in a specific process.
+
+The CLI reports whether the Python dependencies for Vision and PaddleOCR are visible, their worker limits, and exact-reuse support. These installation checks leave the engine unloaded. Run a small local recognition test explicitly:
+
+```sh
+python -m codehunter.hardware --probe vision
+python -m codehunter.hardware --probe paddle --paddle-model-root /path/to/official_models
+```
+
+Each engine runs in a separate process with a timeout. PaddleOCR requires its two existing model folders and uses the CPU configuration. The probe does not download the models. Vision reports the devices advertised for the request where the API is available. The framework chooses the execution device for this probe. A verified result means the engine recognized the fixture. Throughput, device attribution and accuracy on real media require separate measurements.
+
+Workspace has independent admission limits for concurrent jobs, total OCR workers, and combined reserved exact-cache bytes. OCR workers describe CodeHunter's workers. Native inference and FFmpeg can use their own threads. The cache limit covers the RGB key reservation. Process-wide RAM and accelerator memory are measured separately.
+
+```sh
+python -m codehunter.web --parallel-jobs 2 --resource-profile auto
+python -m codehunter.web --parallel-jobs 2 --ocr-worker-budget 2 --ocr-cache-budget-mib 64
+```
+
+The `default` profile maintains the existing admission settings. `conservative` reserves one OCR worker and no non-consecutive exact cache. `auto` derives a conservative ceiling from visible CPUs and physical memory. Explicit limits take precedence over a profile. Workspace rejects a job that exceeds either ceiling by itself and queues jobs when active reservations exhaust the budget. Profiles and reservations preserve each job's OCR engine, coverage mode and evidence policy.
+
 ## Exhaustive worker comparison
 
 Run `python -m tests.benchmark_matrix --output <empty-directory> --repeats 3 --include-reuse` from the checkout on macOS. The matrix runs the included 1080p and 720p fixtures in fresh processes, with one, two and four OCR workers. The optional fourth configuration enables exact-pixel reuse with one worker. The strict one-worker result is the reference for each fixture.
