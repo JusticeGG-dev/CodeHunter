@@ -91,6 +91,27 @@ class TestSearch(unittest.TestCase):
                          Relevance(1.0, ("example",)))
         self.assertNotIn("negative_context", scorer.score(Candidate("P4C2-V5K8", "internal previewer")).reasons)
 
+    def test_same_code_keeps_separate_relevance_for_positive_and_negative_appearances(self):
+        class Engine:
+            def analyze(self, image):
+                red, _, blue = image.getpixel((0, 0))
+                context = "Batch" if red else "Reward" if blue else None
+                return {"X2K7-B3L8": (0.9, context + " X2K7-B3L8")} if context else {}
+
+        config = {**CONFIG, "profile": {**PROFILE, "negative_context": ["batch"]}}
+        with tempfile.TemporaryDirectory() as tmp, frames([("red", 0), ("black", 1), ("blue", 2)]):
+            result = scan(None, tmp, config, engine=Engine())
+            self.assertEqual(len(list((Path(tmp) / "frames").glob("*.png"))), 2)
+        search = result["search"]
+        self.assertEqual(search["results"][0]["appearance_ids"], [1, 2])
+        self.assertEqual(search["results"][0]["relevance"], 1)
+        self.assertEqual(search["appearance_relevance"], {
+            "1": {"score": 0.25, "reasons": ["example", "negative_context"]},
+            "2": {"score": 1.0, "reasons": ["example"]},
+        })
+        self.assertEqual([row["pts"] for row in result["detections"]], [0, 2])
+        self.assertEqual(result["analyzed"], 3)
+
     def test_profile_validation_and_literal_text_in_a_line(self):
         profile = SearchProfile.from_mapping({"description": "  Alerte   orange ",
                                              "examples": [" phrase secrète ", "phrase secrète", ""]})

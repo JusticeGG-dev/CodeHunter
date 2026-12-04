@@ -109,6 +109,53 @@ def browser_workspace(origin, video, result, hashes):
 
 class TestPortableWorkspace(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("CODEHUNTER_TEST_NATIVE_BROWSER") == "1", "requires Chrome and Playwright")
+    def test_workspace_prioritizes_an_appearance_without_hiding_earlier_evidence(self):
+        from playwright.sync_api import expect, sync_playwright
+        from tests.test_core import frames
+
+        class Engine:
+            def analyze(self, image):
+                red, _, blue = image.getpixel((0, 0))
+                context = "Batch" if red else "Reward" if blue else None
+                return {"X2K7-B3L8": (0.9, context + " X2K7-B3L8")} if context else {}
+
+        config = {"kind": "intelligent", "profile": {"examples": ["X2K7-B3L8"], "negative_context": ["batch"]}}
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            for index, schema in enumerate(("actual", "anterior"), 1):
+                job_id = str(index) * 32
+                directory = root / "jobs" / job_id
+                with frames([("red", 0), ("black", 1), ("blue", 2)]):
+                    result = scan(None, directory, config, engine=Engine())
+                if schema == "anterior":
+                    del result["search"]["appearance_relevance"]
+                job = {"id": job_id, "name": schema, "state": "done", "acquisition": "stream", "created": index,
+                       "config": config, "found": 2, "analyzed": 3, "decoded": 3}
+                (directory / "job.json").write_text(json.dumps(job), encoding="utf-8")
+                (directory / "result.json").write_text(json.dumps(result), encoding="utf-8")
+
+            with native_workspace(root) as origin, sync_playwright() as pw:
+                with pw.chromium.launch(channel="chrome") as browser:
+                    page = browser.new_page(viewport={"width": 1360, "height": 900})
+                    page.goto(origin + "/#history")
+                    page.get_by_role("button", name="actual", exact=True).click()
+                    code = page.locator("#detections .detection").filter(has_text="X2K7-B3L8")
+                    code.click()
+                    preview = page.locator("#preview-frame")
+                    expect(preview).to_have_attribute("src", "/jobs/" + "1" * 32 + "/frames/2.png")
+                    expect(page.locator("#preview-meta")).to_contain_text("Relevancia de esta aparición")
+                    page.locator("#preview-appearances").select_option("1")
+                    expect(page.locator("#preview-meta")).to_contain_text("baja la prioridad")
+                    page.locator("#sort-results").select_option("timeline")
+                    code.click()
+                    expect(page.locator("#preview-appearances")).to_have_value("1")
+                    page.get_by_role("link", name="Historial").click()
+                    page.get_by_role("button", name="anterior", exact=True).click()
+                    code.click()
+                    expect(page.locator("#preview-appearances")).to_have_value("1")
+                    expect(page.locator("#preview-meta")).to_contain_text("Relevancia del resultado")
+
+    @unittest.skipUnless(os.environ.get("CODEHUNTER_TEST_NATIVE_BROWSER") == "1", "requires Chrome and Playwright")
     def test_lab_distinguishes_individual_and_aggregate_reports(self):
         from playwright.sync_api import expect, sync_playwright
         from tests.test_benchmark_lab import example_report

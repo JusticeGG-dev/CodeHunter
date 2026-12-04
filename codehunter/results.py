@@ -36,6 +36,7 @@ class Evidence:
         self.hit_frames = 0
         self.classify = lru_cache(maxsize=2048)(classifier.score) if classifier is not None else None
         self.relevance = {} if self.classify is not None else None
+        self.appearance_relevance = {}
 
     def __enter__(self):
         self.frames.mkdir(parents=True, exist_ok=True)
@@ -79,6 +80,9 @@ class Evidence:
             row["samples"] += 1
             if self.classify is not None:
                 relevance = self.classify(Candidate(value, hit.line))
+                previous_appearance = self.appearance_relevance.get(row["id"])
+                if previous_appearance is None or relevance.score > previous_appearance.score:
+                    self.appearance_relevance[row["id"]] = relevance
                 previous_relevance = self.relevance.get(value)
                 if previous_relevance is None or relevance.score > previous_relevance.score:
                     self.relevance[value] = relevance
