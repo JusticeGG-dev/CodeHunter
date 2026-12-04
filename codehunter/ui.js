@@ -660,16 +660,23 @@ function seekAppearance(timestamp) {
   player.currentTime = Number.isFinite(player.duration) ? Math.min(player.duration, target) : target;
 }
 
+function relevanceLabel(group, row) {
+  const appearance = counts?.appearance_relevance?.[row.id];
+  const score = appearance?.score ?? group.relevance;
+  if (score == null) return "";
+  const why = (appearance?.reasons ?? group.reasons).map((reason) => reasons[reason] || reason).join(", ");
+  const label = appearance ? "Relevancia de esta aparición " : "Relevancia del resultado ";
+  return label + percent(score) + (why ? " · " + why : "");
+}
+
 function focusAppearance(group, appearances, row) {
   focused = {group, appearances, row};
   $("selected-evidence").hidden = false;
   $("preview-link").href = $("preview-frame").src = "/jobs/" + selected + "/frames/" + row.image;
   $("preview-title").textContent = row.corrected_text || group.text;
   const detail = [timecode(row.timestamp_ms), "Confianza de lectura " + percent(row.confidence)];
-  if (group.relevance != null) {
-    const why = group.reasons.map((reason) => reasons[reason] || reason).join(", ");
-    detail.push("Relevancia para la búsqueda " + percent(group.relevance) + (why ? " · " + why : ""));
-  }
+  const relevance = relevanceLabel(group, row);
+  if (relevance) detail.push(relevance);
   const context = relatedSubtitles.get(row.id);
   if (context) detail.push("Contexto del subtítulo en este fotograma · " + subtitlePage[context.cue_index].text +
     " · Relevancia con el contexto " + percent(context.relevance));
@@ -717,7 +724,11 @@ function renderRows() {
     meta.textContent = detail.join(" · ");
     button.append(text, meta);
     button.addEventListener("click", () => {
-      focusAppearance(group, matches, first);
+      const scores = counts?.appearance_relevance;
+      const bestMatch = scores && $("sort-results").value === "relevance"
+        ? matches.reduce((best, row) => (scores[row.id]?.score ?? 0) > (scores[best.id]?.score ?? 0) ? row : best)
+        : first;
+      focusAppearance(group, matches, bestMatch);
       if (matchMedia("(max-width: 53rem)").matches) {
         $("selected-evidence").scrollIntoView({block: "nearest"});
         $("preview-review").focus({preventScroll: true});
@@ -766,10 +777,8 @@ function showAppearance(row) {
   if (row.ocr_sources) {
     detail.push(row.ocr_sources.map((source) => source.engine + " " + percent(source.confidence)).join(", "));
   }
-  if (group.relevance != null) {
-    const why = group.reasons.map((reason) => reasons[reason] || reason).join(", ");
-    detail.push("relevancia del resultado " + percent(group.relevance) + (why ? " (" + why + ")" : ""));
-  }
+  const relevance = relevanceLabel(group, row);
+  if (relevance) detail.push(relevance);
   $("review-meta").textContent = detail.join(" · ");
   $("frame").src = $("full-frame").href = base + "/frames/" + row.image;
   $("decision").value = row.status;

@@ -166,6 +166,11 @@ def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, 
                 raise source.failure
         result["search"] = group_detections(evidence.rows, evidence.relevance, checkpoint=checkpoint)
         result["search"]["hit_frames"] = evidence.hit_frames
+        if evidence.appearance_relevance:
+            result["search"]["appearance_relevance"] = {
+                str(identifier): {"score": relevance.score, "reasons": list(relevance.reasons)}
+                for identifier, relevance in evidence.appearance_relevance.items()
+            }
         elapsed = perf_counter() - started
         scan_cpu_seconds = process_time() - cpu_started
         result["metrics"] = dict(seconds=elapsed,
