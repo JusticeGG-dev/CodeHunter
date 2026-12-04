@@ -396,6 +396,28 @@ class TestStreaming(unittest.TestCase):
                 self.assertGreaterEqual(app.result(peer)["metrics"]["queue_seconds"], 0)
                 self.assertGreater(app.result(exclusive)["metrics"]["queue_seconds"], 0)
 
+    def test_resource_budget_waits_for_exact_cache_without_changing_the_job(self):
+        source = MEDIA / "stress-720p.mp4"
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            with fixture_origin(directory, {"/stall.mp4": source.read_bytes()}) as (origin, cert):
+                app = App(origin, cert, directory, parallel_jobs=2, server_args=("--ocr-cache-budget-mib", "4"))
+                try:
+                    active = app.link("/stall.mp4", acquisition="download", reuse_cache_mib=4)
+                    self.assertTrue(app.origin.blocked.wait(5))
+                    waiting = app.local(source, reuse_cache_mib=4)
+                    self.assertEqual(app.get(f"/jobs/{waiting}")["state"], "queued")
+                    self.assertEqual(app.cancel(active), "cancelling")
+                    app.origin.release.set()
+                    self.assertEqual(app.wait(active)[0]["state"], "cancelled")
+                    status, _ = app.wait(waiting)
+                    self.assertEqual(status["state"], "done")
+                    self.assertEqual(status["config"]["reuse_cache_mib"], 4)
+                    exhaustive = app.result(waiting)
+                    self.assertEqual((exhaustive["decoded"], exhaustive["analyzed"], exhaustive["skipped_frames"]), (72, 72, 0))
+                finally:
+                    app.close()
+
     def test_parallel_queue_recovers_persisted_states_after_forced_exit(self):
         source = MEDIA / "stress-720p.mp4"
         with tempfile.TemporaryDirectory() as tmp:

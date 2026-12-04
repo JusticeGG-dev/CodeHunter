@@ -54,6 +54,10 @@ class EngineRegistry:
             raise ValueError("La fábrica o el límite de trabajadores del motor no es válido.")
         self._factories[name] = (factory, reusable, max_workers)
 
+    def limits(self, name):
+        _, reusable, max_workers = self._factories[name]
+        return {"exact_reuse_supported": reusable, "max_workers": max_workers}
+
     def validate(self, names, workers, reuse):
         for name in names:
             if name not in self._factories:
@@ -213,17 +217,28 @@ def detail_tiles(image):
 
 
 class PaddleOCR:
-    def __init__(self):
+    DETECTION_MODEL = "PP-OCRv5_mobile_det"
+    RECOGNITION_MODEL = "en_PP-OCRv5_mobile_rec"
+
+    def __init__(self, *, local_models=None):
+        options = {}
+        if local_models is not None:
+            for role, model in (("detection", self.DETECTION_MODEL), ("recognition", self.RECOGNITION_MODEL)):
+                directory = local_models / model
+                if (not (directory / "inference.pdiparams").is_file() or
+                        not any((directory / f"inference.{ext}").is_file() for ext in ("json", "pdmodel"))):
+                    raise ValueError(f"Faltan archivos del modelo local {model}.")
+                options[f"text_{role}_model_dir"] = str(directory)
         try:
             from paddleocr import PaddleOCR as Pipeline
         except ImportError as error:
             raise RuntimeError("PaddleOCR requiere las dependencias de requirements-paddle.txt.") from error
         try:
             self.pipeline = Pipeline(
-                text_detection_model_name="PP-OCRv5_mobile_det",
-                text_recognition_model_name="en_PP-OCRv5_mobile_rec",
+                text_detection_model_name=self.DETECTION_MODEL,
+                text_recognition_model_name=self.RECOGNITION_MODEL,
                 use_doc_orientation_classify=False, use_doc_unwarping=False,
-                use_textline_orientation=False, device="cpu", enable_mkldnn=False, cpu_threads=2,
+                use_textline_orientation=False, device="cpu", enable_mkldnn=False, cpu_threads=2, **options,
             )
         except Exception as error:
             raise RuntimeError(f"No se pudo iniciar PaddleOCR: {error}") from error
@@ -239,13 +254,17 @@ class PaddleOCR:
                     yield line, float(score)
 
 
+def ocr_available(name):
+    """Check import availability without initializing an engine or loading models."""
+    if name == "vision":
+        return sys.platform == "darwin" and all(find_spec(module) is not None for module in ("Vision", "Quartz", "objc"))
+    if name == "paddle":
+        return all(find_spec(module) is not None for module in ("paddle", "paddleocr"))
+    return False
+
+
 def recommended_ocr():
-    """Choose an installed engine without loading models or changing runtime settings."""
-    if sys.platform == "darwin" and all(find_spec(name) is not None for name in ("Vision", "Quartz", "objc")):
-        return "vision"
-    if all(find_spec(name) is not None for name in ("paddle", "paddleocr")):
-        return "paddle"
-    return None
+    return next((name for name in ("vision", "paddle") if ocr_available(name)), None)
 
 
 def default_registry():

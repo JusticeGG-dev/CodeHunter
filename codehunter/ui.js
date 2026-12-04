@@ -1027,6 +1027,9 @@ $("start").disabled = true;
     token = session.token;
     $("workspace-version").textContent = session.version;
     $("settings-queue").textContent = session.parallel_jobs === 2 ? "Hasta dos trabajos compatibles." : "Un trabajo a la vez.";
+    const budget = session.resource_budget;
+    $("settings-budget").textContent = budget.workers + " trabajador(es) OCR · " +
+      budget.cache_mib + " MiB de caché exacta para todos los trabajos activos.";
     $("mcp-status").textContent = session.mcp_available ? "Dependencia instalada en este entorno."
       : "Instala el extra mcp para iniciar el servidor local.";
     $("integrations-monitors").textContent = session.monitor_count + " registros configurados.";

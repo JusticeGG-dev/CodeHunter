@@ -13,6 +13,7 @@ from unittest.mock import patch
 from codehunter.acquisition import HTTPSMedia
 from codehunter.core import scan
 from codehunter.hls_monitor import run_monitor
+from codehunter.resources import ResourceBudget
 from codehunter.sdk import Client, WorkspaceError
 from codehunter.web import Handler, Jobs
 from tests.test_codehunter import VIDEO
@@ -23,12 +24,12 @@ from tests.test_streaming import fixture_origin
 
 
 @contextmanager
-def workspace(root, *, monitors=None):
+def workspace(root, *, monitors=None, budget=ResourceBudget()):
     def scan_test(source, output, config, progress, *, checkpoint):
         return scan(source, output, config, progress, engine=FixtureEngine(), checkpoint=checkpoint)
 
     with patch("codehunter.web.scan", scan_test), ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
-        server.jobs = Jobs(root / "jobs")
+        server.jobs = Jobs(root / "jobs", budget=budget)
         server.origin = f"http://127.0.0.1:{server.server_port}"
         server.token = "fixture-token"
         server.monitors = {} if monitors is None else monitors
@@ -43,6 +44,18 @@ def workspace(root, *, monitors=None):
 
 
 class TestWorkspaceSDK(unittest.TestCase):
+    def test_budget_rejects_impossible_jobs_before_creating_state(self):
+        with tempfile.TemporaryDirectory() as name, workspace(Path(name), budget=ResourceBudget(1, 0)) as origin:
+            client = Client(origin)
+            for options in ({"workers": 2}, {"reuse_cache_mib": 1}):
+                with self.subTest(options=options), self.assertRaisesRegex(WorkspaceError, "presupuesto"):
+                    client.import_url("https://example.test/video.mp4", authorized=True, **options)
+            self.assertEqual(client.list_jobs(), [])
+            job = client.upload(VIDEO)
+            state = list(client.watch(job, interval=0.1, deadline_seconds=12))[-1]
+            self.assertEqual(state["state"], "done")
+            self.assertEqual(state["config"]["mode"], "all")
+
     def test_wait_returns_after_commit_and_replays_bounded_pages(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
