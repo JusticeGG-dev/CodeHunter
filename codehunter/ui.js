@@ -46,7 +46,7 @@ const engineDescriptions = {
 
 function currentView() {
   const view = location.hash.slice(1);
-  return ["home", "import", "analysis", "history", "queue", "live", "profiles", "engines-view", "settings", "integrations"].includes(view) ? view : "home";
+  return ["home", "import", "analysis", "history", "queue", "live", "profiles", "engines-view", "lab", "settings", "integrations"].includes(view) ? view : "home";
 }
 
 function focusView() {
@@ -69,6 +69,61 @@ function showView() {
   }
   fields();
   refreshJobView();
+}
+
+async function loadLab() {
+  const status = $("lab-status");
+  try {
+    const reports = await api("/benchmarks");
+    const number = new Intl.NumberFormat("es", {maximumFractionDigits: 2});
+    const metric = (value, units) => value == null ? "Sin medir" : number.format(value) + units;
+    const percent = (value) => metric(value == null ? null : value * 100, " %");
+    const fps = (value) => metric(value, " FPS");
+    const element = (tag, content, css) => {
+      const node = document.createElement(tag);
+      if (content != null) node.textContent = content;
+      if (css) node.className = css;
+      return node;
+    };
+    for (const report of reports) {
+      const block = element("article", null, "benchmark-report");
+      const digest = element("p", null, "hint benchmark-hash");
+      digest.append("SHA-256 del corpus ", element("code", report.input_sha256));
+      const runs = element("div", null, "benchmark-runs");
+      block.append(element("h3", report.corpus), element("p", report.platform, "hint"), digest, runs);
+      for (const run of report.runs) {
+        const card = element("div", null, "benchmark-run");
+        const details = element("dl", null, "workspace-details");
+        const fields = [
+          ["Alcance", run.scope === "aggregate" ? "Agregado · varios trabajos" : "Individual · un trabajo"],
+          ["Duración medida", metric(run.run_seconds, " s")],
+          ["Vídeo original", fps(run.source_fps)],
+          ["Fotogramas analizados", run.analyzed + " de " + run.original_frames],
+          ["Procesamiento completo", fps(run.end_to_end_fps)],
+          ["Adquisición", fps(run.acquisition_fps)],
+          ["Decodificación", fps(run.decode_fps)],
+          ["Decodificación y RGB", fps(run.decode_rgb_fps)],
+          ["OCR por tiempo de llamada", fps(run.ocr_call_fps)],
+          ["Hasta la primera detección", metric(run.first_detection_seconds, " s")],
+          ["Tiempo de CPU", metric(run.cpu_seconds, " s")],
+          ["Pico de RAM (proceso)", metric(run.rss_bytes == null ? null : run.rss_bytes / 1048576, " MiB")],
+          ["Uso de GPU", metric(run.gpu_percent, " %")],
+        ];
+        if (run.accuracy) fields.push(
+          ["Precisión", percent(run.accuracy.precision)],
+          ["Recall", percent(run.accuracy.recall)],
+          ["Aciertos · falsos positivos · pérdidas", [run.accuracy.tp, run.accuracy.fp, run.accuracy.fn].join(" · ")],
+        );
+        for (const [label, value] of fields) details.append(element("dt", label), element("dd", value));
+        card.append(element("h4", run.configuration), details);
+        runs.append(card);
+      }
+      $("lab-reports").append(block);
+    }
+    status.textContent = reports.length ? "" : "Sin informes. Inicia Workspace con --benchmark-report para cargar un JSON local.";
+  } catch (error) {
+    status.textContent = error.message;
+  }
 }
 
 async function refreshJobView() {
@@ -1025,6 +1080,7 @@ $("start").disabled = true;
   try {
     const session = await api("/session");
     token = session.token;
+    void loadLab();
     $("workspace-version").textContent = session.version;
     $("settings-queue").textContent = session.parallel_jobs === 2 ? "Hasta dos trabajos compatibles." : "Un trabajo a la vez.";
     const budget = session.resource_budget;

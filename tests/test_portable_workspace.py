@@ -109,6 +109,31 @@ def browser_workspace(origin, video, result, hashes):
 
 class TestPortableWorkspace(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("CODEHUNTER_TEST_NATIVE_BROWSER") == "1", "requires Chrome and Playwright")
+    def test_lab_distinguishes_individual_and_aggregate_reports(self):
+        from playwright.sync_api import expect, sync_playwright
+        from tests.test_benchmark_lab import example_report
+
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            report = example_report()
+            report["runs"].append({**report["runs"][0], "scope": "aggregate", "configuration": "Dos trabajos"})
+            path = root / "report.json"
+            path.write_text(json.dumps(report), encoding="utf-8")
+            with native_workspace(root, server_args=("--benchmark-report", str(path))) as origin, sync_playwright() as pw:
+                with pw.chromium.launch(channel="chrome") as browser:
+                    page = browser.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark")
+                    page.goto(origin)
+                    page.get_by_role("link", name="Laboratorio").click()
+                    expect(page.get_by_role("heading", name="Laboratorio de rendimiento")).to_be_visible()
+                    expect(page.get_by_text("Individual · un trabajo")).to_be_visible()
+                    expect(page.get_by_text("Agregado · varios trabajos")).to_be_visible()
+                    expect(page.get_by_role("heading", name="Dos trabajos")).to_be_visible()
+                    self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+                    page.set_viewport_size({"width": 1360, "height": 900})
+                    expect(page.get_by_text("96 de 96").first).to_be_visible()
+                    expect(page.get_by_text("Uso de GPU").first).to_be_visible()
+
+    @unittest.skipUnless(os.environ.get("CODEHUNTER_TEST_NATIVE_BROWSER") == "1", "requires Chrome and Playwright")
     def test_profile_placeholders_keep_contrast_in_both_themes(self):
         from playwright.sync_api import sync_playwright
 
