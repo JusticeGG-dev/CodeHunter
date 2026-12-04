@@ -187,7 +187,7 @@ def queue_measurement(directory):
     sessions = []
     summaries = []
     for jobs in (1, 2):
-        run = measure_queue(root / str(jobs), [source, source], mode="all", level="accurate",
+        run = measure_queue(root / str(jobs), [source, source], jobs, mode="all", level="accurate",
                             engines="vision", kind="pattern", pattern=PATTERN)
         assert run["observed_overlap"] == (jobs == 2)
         assert all(job["frames"] == truth["frames"] for job in run["jobs"])
