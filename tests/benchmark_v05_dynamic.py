@@ -2,7 +2,9 @@
 import argparse
 from collections import defaultdict
 import importlib
+from itertools import cycle
 import json
+import math
 from pathlib import Path
 import platform
 import subprocess
@@ -13,12 +15,13 @@ from unittest.mock import patch
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from codehunter.core import scan
-from codehunter.decoding import display_image
+from codehunter.decoding import decoded_video, display_image
 from codehunter.engines import EngineRegistry, TextEngine, default_registry
 from codehunter.results import Evidence
 from tests.benchmark_v05 import corpus, hits, scores, sha256, write_json
 from tests.benchmark_v05_adaptive import check_originals, expected_pairs
 from tests.benchmark_v05_regions import VisionPacking
+from tests.fixtures import encode
 
 
 SIZE = (1280, 720)
@@ -45,41 +48,55 @@ def scheduled_text(frames):
                "label": "COUPON" if index % 5 else "BATCH"}
 
 
-def segments(folder, cases, frames, size):
-    blank = folder / "transparent.png"
-    Image.new("RGBA", size).save(blank)
-    script = folder / "labels.ffconcat"
-    with script.open("w", encoding="utf-8") as target:
-        target.write("ffconcat version 1.0\n")
+def render_card(case, size):
+    line = f"{case['label']} {case['text']}"
+    font = ImageFont.load_default(size=case["font_px"])
+    left, top, right, bottom = font.getbbox(line)
+    padding = 8
+    width = max(256, right - left + padding * 2)
+    height = max(65, bottom - top + padding * 2)
+    if width > size[0] or height > size[1]:
+        raise ValueError("The complete annotation does not fit the fixture.")
+    x, y = min(case["x"], size[0] - width), min(case["y"], size[1] - height)
+    card = Image.new("RGBA", (width, height), "#16202dde")
+    shade = "#d1dce4" if case["font_px"] <= 24 else "#f5faff"
+    ImageDraw.Draw(card).text((padding - left, padding - top), line, fill=shade, font=font)
+    if case["blur"]:
+        card = card.filter(ImageFilter.GaussianBlur(case["blur"]))
+    case.update(x=x, y=y, width=width, height=height)
+    return card
 
-        def interval(path, length):
-            target.write(f"file '{path.name}'\noption framerate {FPS}\nduration {length / FPS:.9f}\n")
 
-        end = 0
-        for number, row in enumerate(cases):
-            interval(blank, row["frame"] - end)
-            card = Image.new("RGBA", (256, 65), "#16202dde")
-            draw = ImageDraw.Draw(card)
-            prefix = "COUPON" if row["label"] == "COUPON" else "BATCH"
-            font = ImageFont.load_default(size=row["font_px"])
-            shade = "#d1dce4" if row["font_px"] <= 24 else "#f5faff"
-            draw.text((8, 8), f"{prefix} {row['text']}", fill=shade, font=font)
-            if row["blur"]:
-                card = card.filter(ImageFilter.GaussianBlur(row["blur"]))
-            overlay = Image.new("RGBA", size)
-            overlay.paste(card, (row["x"], row["y"]))
-            image = folder / f"{number}.png"
-            overlay.save(image)
-            interval(image, row["count"])
-            end = row["frame"] + row["count"]
-        interval(blank, frames - end)
-        target.write(f"file '{blank.name}'\noption framerate {FPS}\n")
-    return script
+def fixture_frames(clips, cases, total):
+    by_frame = {}
+    for case in cases:
+        card = render_card(case, SIZE)
+        for frame in range(case["frame"], case["frame"] + case["count"]):
+            by_frame[frame] = (card, case["x"], case["y"])
+    index = 0
+    for clip in cycle(clips):
+        begin = index
+        with decoded_video(clip, lambda: None) as video:
+            for frame in video.frames:
+                # The original index is the sole clock for both the crop and annotations.
+                x = round(8 + 6 * math.sin(index / 131))
+                y = round(8 + 6 * math.cos(index / 197))
+                image = display_image(frame).crop((x, y, x + SIZE[0], y + SIZE[1]))
+                if index in by_frame:
+                    card, left, top = by_frame[index]
+                    image.paste(card, (left, top), card)
+                yield image
+                index += 1
+                if index == total:
+                    return
+        if index - begin != 60 * FPS:
+            raise ValueError("A background clip differs from the fixed 60-second frame count.")
 
 
 def generate(directory, sources, seconds):
     target = directory / "difficult.mp4"
-    if target.exists() or (directory / "truth.json").exists():
+    partial = directory / "difficult.part.mp4"
+    if target.exists() or partial.exists() or (directory / "truth.json").exists():
         raise FileExistsError("Choose an empty benchmark directory.")
     directory.mkdir(parents=True, exist_ok=True)
     total = seconds * FPS
@@ -93,21 +110,13 @@ def generate(directory, sources, seconds):
                    "fps=30,scale=1296:736:flags=bicubic", "-c:v", "libx264",
                    "-preset", "ultrafast", "-crf", 22, "-pix_fmt", "yuv420p", clip)
             clips.append(clip)
-        concat = work / "motion.ffconcat"
-        concat.write_text("ffconcat version 1.0\n" + "".join(f"file '{clip.name}'\n" for clip in clips))
-        overlay = segments(work, cases, total, SIZE)
-        partial = directory / "difficult.part.mp4"
-        filters = ("[0:v]crop=1280:720:x='8+6*sin(n/131)':y='8+6*cos(n/197)'[moving];"
-                   "[moving][1:v]overlay=eof_action=pass")
-        ffmpeg("-stream_loop", -1, "-safe", 0, "-f", "concat", "-i", concat,
-               "-safe", 0, "-f", "concat", "-i", overlay, "-filter_complex", filters,
-               "-frames:v", total, "-an", "-c:v", "libx264", "-threads", 4,
-               "-preset", "ultrafast", "-crf", 29, "-pix_fmt", "yuv420p", partial)
+        encode(partial, *SIZE, FPS, fixture_frames(clips, cases, total), 29)
         partial.rename(target)
     write_json(directory / "truth.json", {"fps": FPS, "frames": total, "resolution": SIZE, "cases": cases,
                "input_sha256": sha256(target), "source_sha256": [sha256(p) for p in sources],
                "sources": SOURCE_PAGES, "source_offsets_seconds": [24, 19],
-               "source_loop_seconds": 120, "crop_changes_continuously": True, "crf": 29})
+               "source_loop_seconds": 120, "crop_changes_continuously": True, "crf": 29,
+               "annotation_rendering": "original_frame_index_v2"})
 
 
 def measure(directory, output, workers, pending_frames=None, packing="rgba"):

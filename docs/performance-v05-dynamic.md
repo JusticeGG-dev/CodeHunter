@@ -6,6 +6,8 @@ Vision preciso exhaustivo sigue siendo la referencia en producción. Las políti
 
 El generador combina 60 s del metraje de la ISS y 60 s de IceBridge y repite la combinación con un recorte que varía en el tiempo. Añade tarjetas anotadas de varios tamaños, textos borrosos, negativos y apariciones de un solo fotograma. La salida contiene 54.000 originales a 720p30 y CRF 29. Las pruebas largas ejecutan OCR en cada original y desactivan la caché. Los resultados describen esta carga dinámica y su mezcla de escenas. [NASA SVS ISS](https://science.nasa.gov/svs/ultra-high-definition-video-from-the-international-space-station/) · [NASA SVS IceBridge](https://science.nasa.gov/svs/operation-icebridge-western-greenland-sea-ice/)
 
+El generador actual compone cada tarjeta por índice de fotograma y dimensiona la tarjeta a partir de la caja real de la línea. Registra `annotation_rendering: original_frame_index_v2` y la geometría efectiva en el manifiesto. El corpus histórico con SHA-256 `033f987a4e803ceae40591e662bf89c9f0908d461994e11b35e752fc590a4782` se conserva para repetir la comparación de transferencias y requiere su propia lectura de los errores de etiquetado. [Auditoría de precisión](performance-v05-precision.md)
+
 ```sh
 python -m tests.benchmark_v05_dynamic ./dynamic30 --background ./iss.mp4 ./icebridge.webm
 python -m tests.benchmark_v05_dynamic ./dynamic30 --output ./dynamic30/reference --workers 2
