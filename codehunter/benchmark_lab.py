@@ -14,6 +14,7 @@ OPTIONAL_NUMBERS = {
     "decode_fps", "decode_rgb_fps", "ocr_call_fps", "acquisition_fps", "cpu_seconds",
     "rss_bytes", "gpu_percent", "first_detection_seconds", "source_duration_seconds",
     "rgb_seconds", "evidence_seconds", "verification_frames", "empty_fast_verified", "repeat_count",
+    "ocr_frames", "reused_frames",
 }
 
 
@@ -48,10 +49,19 @@ def validate_run(run):
             raise ValueError("Recuentos de repetición o verificación inválidos.")
     if sample_count == 0:
         raise ValueError("El informe requiere al menos una repetición.")
+    ocr_frames, reused_frames = run.get("ocr_frames"), run.get("reused_frames")
+    if ocr_frames is not None or reused_frames is not None:
+        if type(ocr_frames) is not int or type(reused_frames) is not int or ocr_frames + reused_frames != analyzed:
+            raise ValueError("Los fotogramas con OCR y reutilizados deben sumar los analizados.")
     if "experimental" in run and type(run["experimental"]) is not bool:
         raise ValueError("Marca experimental inválida.")
     clean = {key: run[key] for key in ("configuration", "scope", "experimental") if key in run}
     clean.update({key: run[key] for key in sorted(REQUIRED_NUMBERS | OPTIONAL_NUMBERS) if key in run})
+    if ocr_frames is not None:
+        ocr_wall_fps = ocr_frames / run["run_seconds"]
+        if not measured_number(ocr_wall_fps):
+            raise ValueError("Rendimiento de OCR derivado inválido.")
+        clean["ocr_wall_fps"] = ocr_wall_fps
     if (accuracy := run.get("accuracy")) is not None:
         if not isinstance(accuracy, dict):
             raise ValueError("Recuentos de precisión inválidos.")

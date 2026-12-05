@@ -6,9 +6,6 @@ from pathlib import Path
 import tempfile
 from time import perf_counter
 
-from tests.benchmark_v05 import sha256
-
-
 PROVIDERS = {
     "apple": ("CoreMLExecutionProvider",),
     "nvidia": ("CUDAExecutionProvider",),
@@ -56,6 +53,7 @@ def measure(ort, model, feeds, provider, repeats, directory):
 def compare(vendor, model, inputs, repeats):
     import numpy as np
     import onnxruntime as ort
+    from tests.benchmark_v05 import sha256
 
     available = ort.get_available_providers()
     provider = provider_for(vendor, available)
