@@ -159,8 +159,15 @@ def ranking(reports, expected):
     for variant, ordered in variants.items():
         ordered.sort(key=lambda hit: (-hit[0], hit[1], hit[2]))
         top = [(code, frame) for _, frame, code in ordered[:10]]
+        correct = 0
+        average_precision = 0.0
+        for rank, (_, frame, code) in enumerate(ordered, start=1):
+            if (code, frame) in expected:
+                correct += 1
+                average_precision += correct / rank
         result[variant] = {"top_10_true": sum(item in expected for item in top),
                            "top_10_total": len(top), "top_10": top,
+                           "average_precision": average_precision / len(expected) if expected else None,
                            "retained_observations": len(ordered),
                            "ordered": [{"text": code, "frame": frame, "score": score}
                                        for score, frame, code in ordered]}
