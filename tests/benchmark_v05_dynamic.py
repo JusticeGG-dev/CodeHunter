@@ -94,6 +94,8 @@ def fixture_frames(clips, cases, total):
 
 
 def generate(directory, sources, seconds):
+    if seconds < 1:
+        raise ValueError("The fixture must cover at least one second.")
     target = directory / "difficult.mp4"
     partial = directory / "difficult.part.mp4"
     if target.exists() or partial.exists() or (directory / "truth.json").exists():
