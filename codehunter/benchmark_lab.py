@@ -12,7 +12,8 @@ REQUIRED_NUMBERS = {
 }
 OPTIONAL_NUMBERS = {
     "decode_fps", "decode_rgb_fps", "ocr_call_fps", "acquisition_fps", "cpu_seconds",
-    "rss_bytes", "gpu_percent", "first_detection_seconds",
+    "rss_bytes", "gpu_percent", "first_detection_seconds", "source_duration_seconds",
+    "rgb_seconds", "evidence_seconds", "verification_frames", "empty_fast_verified", "repeat_count",
 }
 
 
@@ -39,7 +40,17 @@ def validate_run(run):
         raise ValueError("Duración o recuento de fotogramas inválidos.")
     if run.get("gpu_percent") is not None and run["gpu_percent"] > 100:
         raise ValueError("El uso de GPU debe expresarse entre 0 y 100.")
-    clean = {key: run[key] for key in ("configuration", "scope")}
+    sample_count = run.get("repeat_count")
+    verified = run.get("verification_frames")
+    empty = run.get("empty_fast_verified")
+    for value, maximum in ((sample_count, 1000), (verified, analyzed), (empty, verified)):
+        if value is not None and (type(value) is not int or maximum is None or value > maximum):
+            raise ValueError("Recuentos de repetición o verificación inválidos.")
+    if sample_count == 0:
+        raise ValueError("El informe requiere al menos una repetición.")
+    if "experimental" in run and type(run["experimental"]) is not bool:
+        raise ValueError("Marca experimental inválida.")
+    clean = {key: run[key] for key in ("configuration", "scope", "experimental") if key in run}
     clean.update({key: run[key] for key in sorted(REQUIRED_NUMBERS | OPTIONAL_NUMBERS) if key in run})
     if (accuracy := run.get("accuracy")) is not None:
         if not isinstance(accuracy, dict):

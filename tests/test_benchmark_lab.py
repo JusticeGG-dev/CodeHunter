@@ -25,7 +25,9 @@ class TestBenchmarkLab(unittest.TestCase):
         self.assertEqual(run["accuracy"]["precision"], 0.8)
         self.assertAlmostEqual(run["accuracy"]["recall"], 2 / 3)
         for key, value in (("analyzed", 97), ("run_seconds", 0), ("end_to_end_fps", float("inf")),
-                           ("original_frames", True), ("scope", "fastest"), ("gpu_percent", 101)):
+                           ("original_frames", True), ("scope", "fastest"), ("gpu_percent", 101),
+                           ("verification_frames", 97), ("empty_fast_verified", 5),
+                           ("repeat_count", 0), ("experimental", "true")):
             with self.subTest(key=key):
                 report = example_report()
                 report["runs"][0][key] = value

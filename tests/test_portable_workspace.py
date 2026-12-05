@@ -144,6 +144,7 @@ class TestPortableWorkspace(unittest.TestCase):
                     preview = page.locator("#preview-frame")
                     expect(preview).to_have_attribute("src", "/jobs/" + "1" * 32 + "/frames/2.png")
                     expect(page.locator("#preview-meta")).to_contain_text("Relevancia de esta aparición")
+                    expect(page.locator('#preview-appearances option[value="1"]')).to_contain_text("contexto negativo")
                     page.locator("#preview-appearances").select_option("1")
                     expect(page.locator("#preview-meta")).to_contain_text("baja la prioridad")
                     page.locator("#sort-results").select_option("timeline")
@@ -154,6 +155,7 @@ class TestPortableWorkspace(unittest.TestCase):
                     code.click()
                     expect(page.locator("#preview-appearances")).to_have_value("1")
                     expect(page.locator("#preview-meta")).to_contain_text("Relevancia del resultado")
+                    expect(page.locator('#preview-appearances option[value="1"]')).not_to_contain_text("contexto negativo")
 
     @unittest.skipUnless(os.environ.get("CODEHUNTER_TEST_NATIVE_BROWSER") == "1", "requires Chrome and Playwright")
     def test_lab_distinguishes_individual_and_aggregate_reports(self):
@@ -164,6 +166,8 @@ class TestPortableWorkspace(unittest.TestCase):
             root = Path(name)
             report = example_report()
             report["runs"].append({**report["runs"][0], "scope": "aggregate", "configuration": "Dos trabajos"})
+            report["runs"].append({**report["runs"][0], "configuration": "Verificación selectiva",
+                                   "experimental": True, "verification_frames": 20, "empty_fast_verified": 7})
             path = root / "report.json"
             path.write_text(json.dumps(report), encoding="utf-8")
             with native_workspace(root, server_args=("--benchmark-report", str(path))) as origin, sync_playwright() as pw:
@@ -172,9 +176,13 @@ class TestPortableWorkspace(unittest.TestCase):
                     page.goto(origin)
                     page.get_by_role("link", name="Laboratorio").click()
                     expect(page.get_by_role("heading", name="Laboratorio de rendimiento")).to_be_visible()
-                    expect(page.get_by_text("Individual · un trabajo")).to_be_visible()
+                    expect(page.get_by_text("Individual · un trabajo").first).to_be_visible()
                     expect(page.get_by_text("Agregado · varios trabajos")).to_be_visible()
                     expect(page.get_by_role("heading", name="Dos trabajos")).to_be_visible()
+                    page.get_by_text("Comparar trabajos individuales", exact=True).click()
+                    table = page.get_by_role("table")
+                    expect(table.get_by_role("rowheader", name="Verificación selectiva · Experimental")).to_be_visible()
+                    expect(table.get_by_role("rowheader", name="Dos trabajos")).to_have_count(0)
                     self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
                     page.set_viewport_size({"width": 1360, "height": 900})
                     expect(page.get_by_text("96 de 96").first).to_be_visible()
