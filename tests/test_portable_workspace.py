@@ -35,6 +35,7 @@ def short_video(path):
 
 @contextmanager
 def native_workspace(root, *, server_args=()):
+    timeout = int(os.environ.get("CODEHUNTER_TEST_WEB_TIMEOUT", "20"))
     with (root / "workspace.log").open("w+", encoding="utf-8") as log:
         process = subprocess.Popen([sys.executable, "-m", "codehunter.web", "--port", "0", "--data", str(root / "jobs"),
                                     *server_args],
@@ -44,7 +45,10 @@ def native_workspace(root, *, server_args=()):
         reader = threading.Thread(target=lambda: started.put(process.stdout.readline()), daemon=True)
         reader.start()
         try:
-            message = started.get(timeout=20).strip()
+            try:
+                message = started.get(timeout=timeout).strip()
+            except queue.Empty as error:
+                raise TimeoutError(f"Workspace did not announce its address within {timeout} seconds.") from error
             if not message.startswith("CodeHunter · http://127.0.0.1:"):
                 log.seek(0)
                 raise RuntimeError(log.read())
