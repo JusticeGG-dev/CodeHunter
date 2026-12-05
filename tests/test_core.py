@@ -82,6 +82,14 @@ class TestCore(unittest.TestCase):
             self.assertEqual(evidence_hashes(strict), evidence_hashes(cached))
             self.assertEqual((reused["analyzed"], reused["ocr_frames"], reused["reused_frames"]), (5, 3, 2))
             self.assertEqual(original["ocr_frames"], 5)
+            prefetched = Path(tmp) / "prefetched"
+            result = scan(None, prefetched, dict(config, workers=2, reuse_identical=True),
+                          registry=registry, max_in_flight=4)
+            self.assertEqual(result["detections"], reused["detections"])
+            self.assertEqual(evidence_hashes(prefetched), evidence_hashes(cached))
+            self.assertEqual(result["ocr_frames"], reused["ocr_frames"])
+            with self.assertRaisesRegex(ValueError, "cola de preparación"):
+                scan(None, tmp, dict(config, workers=2), registry=registry, max_in_flight=5)
             for result in (original, reused):
                 metrics = result["metrics"]
                 self.assertGreaterEqual(metrics["scan_cpu_seconds"], 0)
@@ -210,6 +218,15 @@ class TestCore(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "fallo del motor"):
                 scan(None, output, {}, engine=Engine())
             self.assertEqual(list((output / "frames").iterdir()), [])
+            self.assertTrue((output / "existing.txt").is_file())
+            prefetched = output / "prefetched"
+            registry = EngineRegistry()
+            registry.register("fixture", lambda *_: Engine())
+            with frames([("red", 0), ("blue", 1), ("green", 2), ("white", 3)]):
+                with self.assertRaisesRegex(RuntimeError, "fallo del motor"):
+                    scan(None, prefetched, {"engines": "fixture", "workers": 2},
+                         registry=registry, max_in_flight=4)
+            self.assertEqual(list((prefetched / "frames").iterdir()), [])
             self.assertTrue((output / "existing.txt").is_file())
 
     def test_engine_settings_reject_unsupported_combinations(self):
