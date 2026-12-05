@@ -124,3 +124,9 @@ img, video { display: block; max-width: 100%; max-height: 42vh; margin-bottom: .
 .benchmark-run h4 { margin: 0 0 .4rem; overflow-wrap: anywhere; }
 .benchmark-report + .benchmark-report { margin-top: 1.4rem; }
 .benchmark-hash { overflow-wrap: anywhere; }
+
+.benchmark-comparison { margin-block: 0 1rem; }
+.benchmark-scroll { overflow-x: auto; margin-block-start: .55rem; }
+.benchmark-scroll table { width: 100%; min-width: 39rem; border-collapse: collapse; }
+.benchmark-scroll th, .benchmark-scroll td { padding: .5rem; border-bottom: 1px solid var(--line); text-align: left; }
+.benchmark-scroll th[scope="row"] { max-width: 16rem; overflow-wrap: anywhere; }

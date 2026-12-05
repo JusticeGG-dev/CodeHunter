@@ -85,12 +85,50 @@ async function loadLab() {
       if (css) node.className = css;
       return node;
     };
+    function comparison(runs, scope) {
+      const comparable = runs.filter((run) => run.scope === scope);
+      if (comparable.length < 2) return null;
+      const label = scope === "single" ? "Comparar trabajos individuales" : "Comparar mediciones agregadas";
+      const disclosure = element("details", null, "benchmark-comparison");
+      const scroll = element("div", null, "benchmark-scroll");
+      scroll.tabIndex = 0;
+      scroll.setAttribute("role", "region");
+      scroll.setAttribute("aria-label", label);
+      const table = element("table");
+      const headers = table.createTHead().insertRow();
+      for (const label of ["Configuración", "FPS completos", "Precisión", "Recall", "Pico de RAM", "Primera detección"]) {
+        const heading = element("th", label);
+        heading.scope = "col";
+        headers.append(heading);
+      }
+      const body = table.createTBody();
+      for (const run of comparable) {
+        const row = body.insertRow();
+        const heading = element("th", run.configuration + (run.experimental ? " · Experimental" : ""));
+        heading.scope = "row";
+        row.append(heading);
+        for (const value of [
+          fps(run.end_to_end_fps), percent(run.accuracy?.precision), percent(run.accuracy?.recall),
+          metric(run.rss_bytes == null ? null : run.rss_bytes / 1048576, " MiB"),
+          metric(run.first_detection_seconds, " s"),
+        ]) row.append(element("td", value));
+      }
+      scroll.append(table);
+      disclosure.append(element("summary", label), scroll);
+      return disclosure;
+    }
+
     for (const report of reports) {
       const block = element("article", null, "benchmark-report");
       const digest = element("p", null, "hint benchmark-hash");
       digest.append("SHA-256 del corpus ", element("code", report.input_sha256));
       const runs = element("div", null, "benchmark-runs");
-      block.append(element("h3", report.corpus), element("p", report.platform, "hint"), digest, runs);
+      block.append(element("h3", report.corpus), element("p", report.platform, "hint"), digest);
+      for (const scope of ["single", "aggregate"]) {
+        const table = comparison(report.runs, scope);
+        if (table) block.append(table);
+      }
+      block.append(runs);
       for (const run of report.runs) {
         const card = element("div", null, "benchmark-run");
         const details = element("dl", null, "workspace-details");
@@ -109,13 +147,21 @@ async function loadLab() {
           ["Pico de RAM (proceso)", metric(run.rss_bytes == null ? null : run.rss_bytes / 1048576, " MiB")],
           ["Uso de GPU", metric(run.gpu_percent, " %")],
         ];
+        for (const [label, value, units] of [
+          ["Duración del vídeo", run.source_duration_seconds, " s"], ["Repeticiones", run.repeat_count, ""],
+          ["Conversión RGB", run.rgb_seconds, " s"], ["Registro de evidencias", run.evidence_seconds, " s"],
+          ["Fotogramas verificados", run.verification_frames, ""],
+          ["Verificaciones sin lectura inicial", run.empty_fast_verified, ""],
+        ]) {
+          if (value != null) fields.push([label, metric(value, units)]);
+        }
         if (run.accuracy) fields.push(
           ["Precisión", percent(run.accuracy.precision)],
           ["Recall", percent(run.accuracy.recall)],
           ["Aciertos · falsos positivos · pérdidas", [run.accuracy.tp, run.accuracy.fp, run.accuracy.fn].join(" · ")],
         );
         for (const [label, value] of fields) details.append(element("dt", label), element("dd", value));
-        card.append(element("h4", run.configuration), details);
+        card.append(element("h4", run.configuration + (run.experimental ? " · Experimental" : "")), details);
         runs.append(card);
       }
       $("lab-reports").append(block);
@@ -669,6 +715,13 @@ function relevanceLabel(group, row) {
   return label + percent(score) + (why ? " · " + why : "");
 }
 
+function appearanceLabel(row, first = false) {
+  const offset = first ? row.first_timestamp_ms : row.timestamp_ms;
+  const frame = first ? row.first_frame : row.frame;
+  const negative = counts?.appearance_relevance?.[row.id]?.reasons.includes("negative_context");
+  return timecode(offset) + " · fotograma " + frame + (negative ? " · contexto negativo" : "");
+}
+
 function focusAppearance(group, appearances, row) {
   focused = {group, appearances, row};
   $("selected-evidence").hidden = false;
@@ -684,9 +737,9 @@ function focusAppearance(group, appearances, row) {
   const choices = $("preview-appearances");
   $("preview-appearance-field").hidden = appearances.length < 2;
   if (choices.options.length !== appearances.length ||
-      appearances.some((item, index) => choices.options[index].value !== String(item.id))) {
-    choices.replaceChildren(...appearances.map((item) =>
-      new Option(timecode(item.timestamp_ms) + " · fotograma " + item.frame, item.id)));
+      appearances.some((item, index) => choices.options[index].value !== String(item.id) ||
+        choices.options[index].text !== appearanceLabel(item))) {
+    choices.replaceChildren(...appearances.map((item) => new Option(appearanceLabel(item), item.id)));
   }
   choices.value = String(row.id);
   for (const marker of $("timeline").children) {
@@ -759,7 +812,7 @@ function openReview(group, appearances, initial = appearances[0]) {
   $("appearance-field").hidden = appearances.length < 2;
   const options = document.createDocumentFragment();
   for (const row of appearances) {
-    options.append(new Option(timecode(row.first_timestamp_ms) + " · fotograma " + row.first_frame, row.id));
+    options.append(new Option(appearanceLabel(row, true), row.id));
   }
   $("appearances").replaceChildren(options);
   $("appearances").value = String(initial.id);
