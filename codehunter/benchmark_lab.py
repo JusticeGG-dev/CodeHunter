@@ -58,7 +58,10 @@ def validate_run(run):
     clean = {key: run[key] for key in ("configuration", "scope", "experimental") if key in run}
     clean.update({key: run[key] for key in sorted(REQUIRED_NUMBERS | OPTIONAL_NUMBERS) if key in run})
     if ocr_frames is not None:
-        clean["ocr_wall_fps"] = ocr_frames / run["run_seconds"]
+        ocr_wall_fps = ocr_frames / run["run_seconds"]
+        if not measured_number(ocr_wall_fps):
+            raise ValueError("Rendimiento de OCR derivado inválido.")
+        clean["ocr_wall_fps"] = ocr_wall_fps
     if (accuracy := run.get("accuracy")) is not None:
         if not isinstance(accuracy, dict):
             raise ValueError("Recuentos de precisión inválidos.")

@@ -45,6 +45,9 @@ class TestBenchmarkLab(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "sumar los analizados"):
                 run["reused_frames"] = bad
                 validate_report(report)
+        run.update(reused_frames=84, run_seconds=5e-324)
+        with self.assertRaisesRegex(ValueError, "Rendimiento de OCR derivado inválido"):
+            validate_report(report)
 
     def test_report_size_and_count_are_bounded(self):
         with tempfile.TemporaryDirectory() as name:
