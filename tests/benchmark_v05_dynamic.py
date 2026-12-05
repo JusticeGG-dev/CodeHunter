@@ -14,10 +14,11 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from codehunter.core import scan
 from codehunter.decoding import display_image
-from codehunter.engines import EngineRegistry, default_registry
+from codehunter.engines import EngineRegistry, TextEngine, default_registry
 from codehunter.results import Evidence
 from tests.benchmark_v05 import corpus, hits, scores, sha256, write_json
 from tests.benchmark_v05_adaptive import check_originals, expected_pairs
+from tests.benchmark_v05_regions import VisionPacking
 
 
 SIZE = (1280, 720)
@@ -109,7 +110,7 @@ def generate(directory, sources, seconds):
                "source_loop_seconds": 120, "crop_changes_continuously": True, "crf": 29})
 
 
-def measure(directory, output, workers, pending_frames=None):
+def measure(directory, output, workers, pending_frames=None, packing="rgba"):
     source, truth = corpus(directory)
     source_commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     stages = defaultdict(float)
@@ -135,7 +136,12 @@ def measure(directory, output, workers, pending_frames=None):
     last_frame = 0
 
     def build(config, values):
-        engine = ocr_registry.build(["vision"], config, values)
+        if packing == "rgba":
+            engine = ocr_registry.build(["vision"], config, values)
+        else:
+            def accepts(line):
+                return next(values(line), None) is not None
+            engine = TextEngine(config, values, VisionPacking(config["level"], packing, accepts))
         timing = defaultdict(float)
         components.append(timing)
 
@@ -174,6 +180,7 @@ def measure(directory, output, workers, pending_frames=None):
     write_json(output / "report.json", {
         "commit": source_commit,
         "scope": "dynamic_exhaustive_ocr", "platform": platform.platform(),
+        "vision_packing": packing,
         "input_sha256": truth["input_sha256"], "fps_source": truth["fps"], "source_seconds": originals / truth["fps"],
         "workers": workers, "requested_pending_frames": pending_frames,
         "decoded": result["decoded"], "analyzed": result["analyzed"],
@@ -193,8 +200,9 @@ if __name__ == "__main__":
     parser.add_argument("--seconds", type=int, default=1800)
     parser.add_argument("--workers", type=int, choices=range(1, 5), default=2)
     parser.add_argument("--pending-frames", type=int)
+    parser.add_argument("--packing", choices=("rgba", "rgb24", "rgbx"), default="rgba")
     args = parser.parse_args()
     if args.background:
         generate(args.directory, args.background, args.seconds)
     else:
-        measure(args.directory, args.output, args.workers, args.pending_frames)
+        measure(args.directory, args.output, args.workers, args.pending_frames, args.packing)
