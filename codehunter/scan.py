@@ -110,7 +110,8 @@ def candidate_text(line, kind, pattern):
 
 def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, *,
          checkpoint=lambda: None, engine: FrameEngine | None = None,
-         registry: EngineRegistry | None = None, classifier: Classifier | None = None):
+         registry: EngineRegistry | None = None, classifier: Classifier | None = None,
+         max_in_flight: int | None = None):
     """Scan a path or seekable/sequential byte reader, without the web app."""
     started = perf_counter()
     cpu_started = process_time()
@@ -119,6 +120,11 @@ def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, 
         if config.get("workers", "auto") == "auto":
             config = {**config, "workers": 1}
     config = settings(config, registry=registry)
+    workers = config["workers"]
+    if max_in_flight is None:
+        max_in_flight = workers
+    if type(max_in_flight) is not int or not workers <= max_in_flight <= (1 if workers == 1 else workers * 2):
+        raise ValueError("La cola de preparación admite entre uno y dos fotogramas por trabajador paralelo.")
     if engine is not None or ocr_factory is not None:
         if config["workers"] != 1 or config["reuse_identical"] or config["engines"] != ["vision"]:
             raise ValueError("Con una instancia de OCR directa, usa un trabajador y desactiva la reutilización.")
@@ -160,7 +166,7 @@ def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, 
     checkpoint()
     with Evidence(Path(output), classifier) as evidence:
         try:
-            result = process(source, evidence, config, rate, create_engine, measured_progress, checkpoint)
+            result = process(source, evidence, config, rate, create_engine, measured_progress, checkpoint, max_in_flight)
         finally:
             if isinstance(source, HTTPSMedia) and source.failure is not None:
                 raise source.failure
@@ -185,7 +191,7 @@ def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, 
         return result
 
 
-def process(source, evidence, config, rate, create_engine, progress, checkpoint):
+def process(source, evidence, config, rate, create_engine, progress, checkpoint, max_in_flight):
     workers = config["workers"]
     reuse_identical = config["reuse_identical"]
     cache_mib = config.get("reuse_cache_mib", 0)
@@ -262,7 +268,7 @@ def process(source, evidence, config, rate, create_engine, progress, checkpoint)
                     previous_image = image if reuse_identical else None
                     previous_work = work
                 pending.append((decoded, image, position, work))
-                if len(pending) >= workers:
+                if len(pending) >= max_in_flight:
                     finish(video.duration_ms)
             while pending:
                 finish(video.duration_ms)
