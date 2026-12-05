@@ -155,6 +155,11 @@ async function loadLab() {
         ]) {
           if (value != null) fields.push([label, metric(value, units)]);
         }
+        if (run.ocr_frames != null) fields.push(
+          ["Fotogramas con OCR", number.format(run.ocr_frames)],
+          ["Fotogramas reutilizados sin OCR", number.format(run.reused_frames)],
+          ["OCR real por tiempo total", fps(run.ocr_wall_fps)],
+        );
         if (run.accuracy) fields.push(
           ["Precisión", percent(run.accuracy.precision)],
           ["Recall", percent(run.accuracy.recall)],

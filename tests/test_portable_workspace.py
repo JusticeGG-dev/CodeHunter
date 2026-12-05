@@ -169,6 +169,7 @@ class TestPortableWorkspace(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             report = example_report()
+            report["runs"][0].update(ocr_frames=12, reused_frames=84)
             report["runs"].append({**report["runs"][0], "scope": "aggregate", "configuration": "Dos trabajos"})
             report["runs"].append({**report["runs"][0], "configuration": "Verificación selectiva",
                                    "experimental": True, "verification_frames": 20, "empty_fast_verified": 7})
@@ -191,6 +192,8 @@ class TestPortableWorkspace(unittest.TestCase):
                     page.set_viewport_size({"width": 1360, "height": 900})
                     expect(page.get_by_text("96 de 96").first).to_be_visible()
                     expect(page.get_by_text("Uso de GPU").first).to_be_visible()
+                    expect(page.get_by_text("Fotogramas reutilizados sin OCR").first).to_be_visible()
+                    expect(page.get_by_text("6 FPS", exact=True).first).to_be_visible()
 
     @unittest.skipUnless(os.environ.get("CODEHUNTER_TEST_NATIVE_BROWSER") == "1", "requires Chrome and Playwright")
     def test_profile_placeholders_keep_contrast_in_both_themes(self):

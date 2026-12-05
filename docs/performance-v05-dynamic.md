@@ -12,6 +12,8 @@ python -m tests.benchmark_v05_dynamic ./dynamic30 --output ./dynamic30/reference
 python -m tests.benchmark_v05_dynamic ./dynamic30 --output ./dynamic30/verify --workers 2 --pending-frames 4
 ```
 
+En Workspace, los informes pueden declarar por separado `ocr_frames` y `reused_frames`. Los dos recuentos completan el total analizado. Laboratorio deriva los FPS de OCR real sobre el tiempo de proceso total y conserva los FPS completos.
+
 Conserva el MP4 y su manifiesto. El informe separa tiempo completo, tiempo acumulado de las llamadas al motor, conversiones, evidencia, primera detección, pico del proceso y ventanas de 1.800 originales. Con dos trabajadores, las duraciones de las llamadas pueden solaparse. La reserva de preparación cuenta fotogramas RGB y su resultado pendiente, con un máximo de dos por trabajador. Se mantienen el orden de evidencia y las comprobaciones de cancelación. La opción sólo se utiliza donde se solicita explícitamente.
 
 ## Control regional e IceBridge

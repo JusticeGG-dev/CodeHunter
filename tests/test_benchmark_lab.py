@@ -34,6 +34,18 @@ class TestBenchmarkLab(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate_report(report)
 
+    def test_separates_ocr_reuse_and_total_throughput(self):
+        report = example_report()
+        run = report["runs"][0]
+        run.update(ocr_frames=12, reused_frames=84, ocr_wall_fps=99)
+        checked = validate_report(report)["runs"][0]
+        self.assertEqual(checked["ocr_wall_fps"], 6)
+        self.assertEqual(checked["end_to_end_fps"], 48)
+        for bad in (12, 84.5, None):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "sumar los analizados"):
+                run["reused_frames"] = bad
+                validate_report(report)
+
     def test_report_size_and_count_are_bounded(self):
         with tempfile.TemporaryDirectory() as name:
             path = Path(name) / "oversized.json"
