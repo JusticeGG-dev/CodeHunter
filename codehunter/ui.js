@@ -203,6 +203,7 @@ async function refreshJobView() {
 
 async function loadResources() {
   const {current, limits, profile, admission_blocked, reduced_preparation, tree_peak_rss_bytes} = await api("/resources");
+  const number = new Intl.NumberFormat("es", {maximumFractionDigits: 1});
   const memory = (bytes) => bytes == null ? "Sin medición" : number.format(Math.round(bytes / 1048576)) + " MiB";
   const pct = (value) => value == null ? "Sin medición" : number.format(value) + " %";
   const profileName = {eco: "Eco", balanced: "Balanced", performance: "Performance",

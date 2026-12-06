@@ -196,6 +196,37 @@ class TestPortableWorkspace(unittest.TestCase):
                     expect(page.get_by_text("6 FPS", exact=True).first).to_be_visible()
 
     @unittest.skipUnless(os.environ.get("CODEHUNTER_TEST_NATIVE_BROWSER") == "1", "requires Chrome and Playwright")
+    def test_resources_and_paused_evidence_are_visible_in_workspace(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            job_id, attempt_id = "1" * 32, "2" * 32
+            directory = root / "jobs" / job_id
+            attempt = directory / "paused-evidence" / attempt_id
+            attempt.mkdir(parents=True)
+            (attempt / "partial.json").write_text('{"detections": [], "evidence_images": 0}')
+            (directory / "job.json").write_text(json.dumps({
+                "id": job_id, "name": "Control de pausa", "state": "paused", "created": 1,
+                "pause_reason": "memory_pressure", "resumable": True, "analyzed": 0,
+                "paused_evidence": [{"id": attempt_id, "has_manifest": True, "evidence_images": 0}],
+            }))
+            with native_workspace(root, server_args=("--resource-profile", "eco")) as origin, sync_playwright() as pw:
+                with pw.chromium.launch(channel="chrome") as browser:
+                    page = browser.new_page(viewport={"width": 390, "height": 844})
+                    page.goto(origin + "/#queue")
+                    queue = page.locator("#queue")
+                    expect(queue.locator("[data-resource-snapshot]")).to_contain_text("Eco")
+                    expect(queue.locator("[data-resource-snapshot]")).to_contain_text("MiB")
+                    expect(queue.get_by_role("button", name="Reanudar Control de pausa")).to_be_visible()
+                    route = f"/jobs/{job_id}/paused-evidence/{attempt_id}/partial.json"
+                    expect(queue.get_by_role("link", name="Evidencia guardada")).to_have_attribute("href", route)
+                    self.assertTrue(page.request.get(origin + route).ok)
+                    self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+                    page.get_by_role("link", name="Ajustes").click()
+                    expect(page.locator("#settings [data-resource-snapshot]")).to_contain_text("Pico residente")
+
+    @unittest.skipUnless(os.environ.get("CODEHUNTER_TEST_NATIVE_BROWSER") == "1", "requires Chrome and Playwright")
     def test_profile_placeholders_keep_contrast_in_both_themes(self):
         from playwright.sync_api import sync_playwright
 
