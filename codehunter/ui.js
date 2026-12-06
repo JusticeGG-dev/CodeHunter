@@ -37,7 +37,12 @@ const cancellingJobs = new Set();
 const terminal = ["done", "failed", "cancelled"];
 const jobStates = {queued: "En cola", analyzing: "Analizando", streaming: "En streaming",
   downloading: "Descargando", resolving: "Resolviendo", importing: "Importando",
+  pausing: "Guardando la pausa", paused: "En pausa",
   cancelling: "Cancelando", done: "Completado", failed: "Error", cancelled: "Cancelado"};
+const resourceReasons = {manual: "Pausa manual", interrupted: "Trabajo interrumpido", shutdown: "Cierre de Workspace",
+  telemetry_unavailable: "Medición no disponible", memory_pressure: "Presión de memoria elevada",
+  available_memory: "Memoria disponible insuficiente", tree_rss: "Límite de memoria de CodeHunter",
+  swap_growth: "Aumento del intercambio en disco"};
 const engineDescriptions = {
   vision: "Usa el lector de texto incluido en macOS. El modo preciso dedica más tiempo a cada lectura.",
   paddle: "Usa PaddleOCR y requiere sus dependencias opcionales. Ejecuta el análisis en el equipo.",
@@ -180,17 +185,52 @@ async function loadLab() {
 async function refreshJobView() {
   clearTimeout(jobsTimer);
   const view = currentView();
-  if (!token || !["home", "history", "queue", "live"].includes(view)) return;
+  if (!token || !["home", "history", "queue", "live", "settings"].includes(view)) return;
   try {
     if (view === "live") await listLive();
+    else if (view === "settings") await loadResources();
+    else if (view === "queue") await Promise.all([listJobs(), loadResources()]);
     else await listJobs();
   } catch (error) {
-    $(view + "-state").textContent = error.message;
+    $(view === "settings" ? "settings-status" : view + "-state").textContent = error.message;
   } finally {
     if (currentView() === view) {
       clearTimeout(jobsTimer);
       jobsTimer = setTimeout(refreshJobView, 2500);
     }
+  }
+}
+
+async function loadResources() {
+  const {current, limits, profile, admission_blocked, reduced_preparation, tree_peak_rss_bytes} = await api("/resources");
+  const number = new Intl.NumberFormat("es", {maximumFractionDigits: 1});
+  const memory = (bytes) => bytes == null ? "Sin medición" : number.format(Math.round(bytes / 1048576)) + " MiB";
+  const pct = (value) => value == null ? "Sin medición" : number.format(value) + " %";
+  const profileName = {eco: "Eco", balanced: "Balanced", performance: "Performance",
+    custom: "Custom", default: "Predeterminado"};
+  const fields = [["Perfil de recursos", profileName[profile] || profile],
+    ["Memoria residente de CodeHunter y sus procesos", memory(current?.tree_rss_bytes)],
+    ["Pico residente de CodeHunter", memory(tree_peak_rss_bytes)],
+    ["Memoria disponible en el equipo", memory(current?.ram_available_bytes)],
+    ["Intercambio del sistema", memory(current?.swap_used_bytes)],
+    ["CPU del equipo", pct(current?.cpu_percent)],
+    ["CPU de CodeHunter (100 % por núcleo)", pct(current?.tree_cpu_percent)],
+    ["GPU del equipo", pct(current?.gpu_percent)],
+    ["Temperatura CPU", current?.temperature_c == null ? "Sin medición" : number.format(current.temperature_c) + " °C"]];
+  if (limits) fields.push(["Límite residente", memory(limits.max_rss_mib * 1048576)]);
+  const state = admission_blocked ? resourceReasons[admission_blocked] :
+    reduced_preparation ? "Preparación reducida para liberar memoria" :
+    current ? "Memoria dentro del presupuesto" : "Medición no disponible";
+  fields.push(["Estado de recursos", state]);
+  for (const list of document.querySelectorAll("[data-resource-snapshot]")) {
+    const entries = fields.flatMap(([label, value]) => {
+      const term = document.createElement("dt");
+      const detail = document.createElement("dd");
+      term.textContent = label;
+      detail.textContent = value;
+      return [term, detail];
+    });
+    list.replaceChildren(...entries);
   }
 }
 
@@ -392,19 +432,52 @@ function renderJobList(view, jobs, empty) {
       cancel.type = "button";
       cancel.textContent = "Cancelar";
       cancel.addEventListener("click", () => cancelQueuedJob(row.dataset.job, cancel));
-      row.append(open, status, cancel);
+      const actions = document.createElement("div");
+      actions.className = "job-actions";
+      const pause = document.createElement("button");
+      pause.type = "button";
+      pause.addEventListener("click", () => changeJobPause(row.dataset.job, pause));
+      const archived = document.createElement("a");
+      archived.textContent = "Evidencia guardada";
+      actions.append(pause, cancel, archived);
+      row.append(open, status, actions);
     }
     previous.delete(job.id);
-    const [open, status, cancel] = row.children;
+    const [open, status, actions] = row.children;
+    const [pause, cancel, archived] = actions.children;
     open.textContent = job.name;
     const scanned = job.analyzed ? " · " + job.analyzed + " fotogramas analizados" : "";
-    status.textContent = (jobStates[job.state] || job.state) + (view === "queue" ? scanned : "");
+    const reason = job.state === "paused" && job.pause_reason ? " · " + resourceReasons[job.pause_reason] : "";
+    status.textContent = (jobStates[job.state] || job.state) + (view === "queue" ? scanned + reason : "");
     cancel.hidden = view !== "queue" || job.state === "importing";
     cancel.disabled = job.state === "cancelling" || cancellingJobs.has(job.id);
     cancel.setAttribute("aria-label", "Cancelar " + job.name);
+    pause.hidden = view !== "queue" || !(job.can_pause || (job.state === "paused" && job.resumable));
+    pause.dataset.action = job.state === "paused" ? "resume" : "pause";
+    pause.textContent = job.state === "paused" ? "Reanudar" : "Pausar";
+    pause.setAttribute("aria-label", pause.textContent + " " + job.name);
+    const retained = job.paused_evidence?.filter((item) => item.has_manifest).at(-1);
+    archived.hidden = !retained || view !== "queue";
+    if (retained) archived.href = "/jobs/" + job.id + "/paused-evidence/" + retained.id + "/partial.json";
+    actions.hidden = pause.hidden && cancel.hidden && archived.hidden;
     if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
   });
   for (const row of previous.values()) row.remove();
+}
+
+async function changeJobPause(id, button) {
+  const action = button.dataset.action;
+  button.disabled = true;
+  try {
+    await post("/jobs/" + id + "/" + action, {});
+    $("queue-feedback").textContent = action === "pause" ? "Pausa solicitada. Se conservará la evidencia escrita."
+      : "Trabajo en cola. El vídeo se analizará desde el principio conservando la evidencia anterior.";
+    await listJobs();
+  } catch (error) {
+    $("queue-feedback").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function cancelQueuedJob(id, button) {
@@ -481,6 +554,8 @@ async function poll(id) {
         setProgress(job.duration_ms ? Math.min(99, 100 * job.position_ms / job.duration_ms) : null);
         break;
       case "cancelling": summary = "Cancelando…"; setProgress(null); break;
+      case "pausing": summary = "Guardando evidencias de la pausa…"; setProgress(null); break;
+      case "paused": summary = "Análisis en pausa · " + (resourceReasons[job.pause_reason] || "Trabajo guardado"); setProgress(null); break;
       case "cancelled": summary = "Análisis cancelado."; $("progress").hidden = true; break;
       case "failed": summary = job.error; $("progress").hidden = true; break;
       case "done": {

@@ -50,6 +50,8 @@ button, a { cursor: pointer; }
 }
 .open-job { text-align: left; overflow-wrap: anywhere; color: var(--accent); background: transparent; border: 0; }
 .job-list span { font-size: .9rem; }
+.job-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.job-actions[hidden] { display: none; }
 #track-results .job-list li { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 #track-results .job-list button { text-align: left; overflow-wrap: anywhere; }
 #search-settings { margin: .6rem 0 1rem; }

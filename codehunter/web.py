@@ -32,7 +32,8 @@ from .evidence_lock import lock_workspace
 from .engines import recommended_ocr
 from .hls import HLSError, HLSVideo, is_hls
 from .hls_monitor import event_window, monitor_summary
-from .resources import ResourceBudget, suggested_budget
+from .resource_monitor import AnalysisPaused, ResourceLimits, ResourceMonitor
+from .resources import ResourceBudget, resource_profile, suggested_budget
 from .results import group_detections, read_json, write_json
 from .search import tokens
 from .speech import VoskCPU, WhisperCPP
@@ -70,18 +71,22 @@ def remote_decode_failure(error, media, source_type, streaming):
     return {"error_code": "remote_video_decode", "error": str(error)}
 
 
-@dataclass(frozen=True)
+@dataclass
 class RunningJob:
     cancelled: threading.Event
     exclusive: bool
     config: dict
+    pause_reason: str | None = None
 
 
 class Jobs:
     def __init__(self, root, parallel_jobs=1, *, speech_engine=None, speech_language="auto", object_model=None,
-                 budget=ResourceBudget()):
+                 budget=ResourceBudget(), monitor=None, limits=None, profile="default"):
         self.root = root
         self.budget = budget
+        self.monitor = monitor
+        self.limits = limits
+        self.profile = profile
         self.state_files = threading.Lock()
         root.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
@@ -92,6 +97,16 @@ class Jobs:
             for path in root.glob("*/job.json"):
                 state = self.read_job(path.parent)
                 if state["state"] in BUSY:
+                    attempt = path.parent / "scan-attempt"
+                    if (path.parent / "source").is_file() and (attempt.is_dir() or state.get("paused_evidence")):
+                        if attempt.is_dir():
+                            for name in ("frames", "visual"):
+                                published = path.parent / name
+                                if published.is_dir() and not (attempt / name).exists():
+                                    published.replace(attempt / name)
+                        (path.parent / "result.json").unlink(missing_ok=True)
+                        self.archive_attempt(path.parent, state, "interrupted")
+                        continue
                     self.discard_incomplete(path.parent)
                     self.update(path.parent, state, state="failed", failure_phase=state["state"],
                                 error="El programa se cerró antes de terminar el análisis.")
@@ -109,6 +124,39 @@ class Jobs:
         self.stopping = False
         self.review_lock = threading.Lock()
         self.clip_lock = threading.Lock()
+        if self.monitor is not None:
+            try:
+                self.monitor.start(self.resource_changed)
+            except BaseException:
+                self.executor.shutdown(wait=True)
+                self.lock_file.close()
+                raise
+
+    def resource_reason(self):
+        return self.limits.stop_reason(self.monitor.sample) if self.limits is not None else None
+
+    def reduce_preparation(self):
+        return self.limits.limited_headroom(self.monitor.sample) if self.limits is not None else False
+
+    def resource_changed(self):
+        with self.lifecycle:
+            if self.stopping:
+                return
+            if reason := self.resource_reason():
+                for running in self.active.values():
+                    if running.pause_reason is None:
+                        running.pause_reason = reason
+            else:
+                self.dispatch()
+
+    def resource_status(self):
+        sample = self.monitor.sample if self.monitor is not None else None
+        return {
+            "profile": self.profile, "limits": asdict(self.limits) if self.limits else None,
+            "current": asdict(sample) if sample is not None else None,
+            "tree_peak_rss_bytes": self.monitor.peak_tree_rss_bytes if self.monitor is not None else None,
+            "admission_blocked": self.resource_reason(), "reduced_preparation": self.reduce_preparation(),
+        }
 
     def create(self, name, config, state, acquisition=None, *, visual=None):
         if not self.budget.allows((config,)):
@@ -173,7 +221,8 @@ class Jobs:
         (directory / "source.part").unlink(missing_ok=True)
         (directory / "result.json").unlink(missing_ok=True)
         (directory / "result.tmp").unlink(missing_ok=True)
-        for path in (directory / "frames", directory / "visual", *directory.glob("codehunter-objects-*")):
+        for path in (directory / "frames", directory / "visual", directory / "scan-attempt",
+                     *directory.glob("codehunter-objects-*")):
             if path.is_dir():
                 shutil.rmtree(path)
 
@@ -188,6 +237,8 @@ class Jobs:
     def dispatch(self):
         """Admit jobs in arrival order while holding the lifecycle lock."""
         while self.pending and not self.stopping and len(self.active) < self.parallel_jobs:
+            if self.resource_reason() or (self.active and self.reduce_preparation()):
+                break
             job_id = next(iter(self.pending))
             directory, job, url, source_type, queued_at, allowed_origin = self.pending[job_id]
             config = job["config"]
@@ -198,9 +249,9 @@ class Jobs:
             if not self.budget.allows([config, *(running.config for running in self.active.values())]):
                 break
             del self.pending[job_id]
-            event = threading.Event()
-            self.active[job_id] = RunningJob(event, exclusive, config)
-            self.executor.submit(self.run, directory, job, event, url, source_type, queued_at,
+            running = RunningJob(threading.Event(), exclusive, config)
+            self.active[job_id] = running
+            self.executor.submit(self.run, directory, job, running, url, source_type, queued_at,
                                  allowed_origin=allowed_origin)
 
     def status(self, directory):
@@ -209,7 +260,62 @@ class Jobs:
             active = self.active.get(job["id"])
             if active and job["state"] in BUSY and active.cancelled.is_set():
                 job["state"] = "cancelling"
+            elif active and job["state"] in BUSY and active.pause_reason:
+                job["state"] = "pausing"
+            job["can_pause"] = (job["state"] in ("queued", "analyzing") and (directory / "source").is_file())
             return job
+
+    def archive_attempt(self, directory, job, reason):
+        archives = directory / "paused-evidence"
+        attempt = directory / "scan-attempt"
+        if attempt.is_dir():
+            archives.mkdir(exist_ok=True, mode=0o700)
+            attempt.replace(archives / uuid.uuid4().hex)
+        retained = []
+        for folder in sorted(archives.glob("*"), key=lambda path: path.stat().st_mtime_ns):
+            manifest = folder / "partial.json"
+            partial = read_json(manifest) if manifest.is_file() else {}
+            evidence_images = (partial["evidence_images"] if "evidence_images" in partial
+                               else sum(1 for _ in (folder / "frames").glob("*.png")))
+            retained.append({"id": folder.name, "evidence_images": evidence_images,
+                             "has_manifest": manifest.is_file()})
+        job.pop("observing_tracks", None)
+        job.pop("observing_visual", None)
+        self.update(directory, job, state="paused", pause_reason=reason, paused_evidence=retained,
+                    resumable=(directory / "source").is_file())
+
+    def pause(self, directory):
+        with self.lifecycle:
+            job = self.read_job(directory)
+            if not (directory / "source").is_file():
+                raise ValueError("La pausa manual requiere un vídeo local conservado.")
+            if job["id"] in self.pending:
+                self.pending.pop(job["id"])
+                self.archive_attempt(directory, job, "manual")
+                self.dispatch()
+                return "paused"
+            active = self.active.get(job["id"])
+            if active is not None and job["state"] in BUSY and not active.cancelled.is_set():
+                active.pause_reason = active.pause_reason or "manual"
+                return "pausing"
+            return job["state"]
+
+    def resume(self, directory):
+        with self.lifecycle:
+            job = self.read_job(directory)
+            if job["state"] != "paused" or job["id"] in self.active:
+                return job["state"]
+            if self.stopping or not (directory / "source").is_file():
+                raise ValueError("No hay un vídeo local para reanudar este trabajo.")
+            if self.resource_reason():
+                raise ValueError("Recupera margen de memoria antes de reanudar el trabajo.")
+            if not self.budget.allows((job["config"],)):
+                raise ValueError("El trabajo supera el presupuesto actual de Workspace.")
+            self.update(directory, job, state="queued", pause_reason=None, decoded=0, analyzed=0, found=0,
+                        position_ms=0)
+            self.pending[job["id"]] = (directory, job, None, "direct", time.monotonic(), None)
+            self.dispatch()
+            return "queued"
 
     def cancel(self, directory):
         with self.lifecycle:
@@ -219,6 +325,9 @@ class Jobs:
                 self.dispatch()
                 return "cancelled"
             active = self.active.get(job["id"])
+            if job["state"] == "paused":
+                self.update(directory, job, state="cancelled", resumable=False)
+                return "cancelled"
             if active is None or job["state"] not in BUSY:
                 return job["state"]
             active.cancelled.set()
@@ -232,23 +341,38 @@ class Jobs:
         with self.lifecycle:
             self.stopping = True
             for running in self.active.values():
-                running.cancelled.set()
+                if self.monitor is not None and not running.cancelled.is_set():
+                    running.pause_reason = running.pause_reason or "shutdown"
+                else:
+                    running.cancelled.set()
             for directory, job, *_ in self.pending.values():
-                self.cancel_waiting(directory, job)
+                if self.monitor is not None and (directory / "source").is_file():
+                    self.archive_attempt(directory, job, "shutdown")
+                else:
+                    self.cancel_waiting(directory, job)
             self.pending.clear()
         self.executor.shutdown(wait=True)
+        if self.monitor is not None:
+            self.monitor.close()
         self.lock_file.close()
 
-    def run(self, directory, job, event, url, source_type, queued_at, *, allowed_origin=None):
+    def run(self, directory, job, running, url, source_type, queued_at, *, allowed_origin=None):
         source = directory / "source"
         partial = directory / "source.part"
+        attempt = directory / "scan-attempt"
         media = None
+        result = None
         streaming = job.get("acquisition") == "stream"
 
         def checkpoint():
-            if event.is_set():
+            if running.cancelled.is_set():
                 raise Cancelled
+            if reason := running.pause_reason or self.resource_reason():
+                raise AnalysisPaused(reason)
 
+        scan_controls = {"checkpoint": checkpoint}
+        if self.limits is not None:
+            scan_controls["limit_preparation"] = self.reduce_preparation
         last_update = 0
 
         def progress(decoded, analyzed, position, duration, found):
@@ -269,6 +393,7 @@ class Jobs:
         try:
             queue_seconds = time.monotonic() - queued_at
             checkpoint()
+            attempt.mkdir(mode=0o700)
             if url:
                 headers = {"User-Agent": f"CodeHunter/{__version__}"}
                 if source_type == "page":
@@ -282,11 +407,11 @@ class Jobs:
                         if not streaming:
                             raise HLSError("hls_requires_stream", "Para una lista HLS, selecciona «Streaming · guardar solo evidencias».")
                         media = HLSVideo(response, headers, checkpoint)
-                        result = scan(media, directory, job["config"], progress, checkpoint=checkpoint)
+                        result = scan(media, attempt, job["config"], progress, **scan_controls)
                         result["metrics"]["hls"] = {"segments": media.segments_read, "bytes": media.bytes_read,
                                                      "retries": media.retries}
                     elif streaming:
-                        result = scan(media, directory, job["config"], progress, checkpoint=checkpoint)
+                        result = scan(media, attempt, job["config"], progress, **scan_controls)
                     else:
                         download(media, partial, bytes_progress)
                         checkpoint()
@@ -294,7 +419,7 @@ class Jobs:
             if not streaming:
                 last_update = 0
                 self.update(directory, job, state="analyzing")
-                result = scan(source, directory, job["config"], progress, checkpoint=checkpoint)
+                result = scan(source, attempt, job["config"], progress, **scan_controls)
             if job["config"].get("modalities"):
                 self.update(directory, job, observing_tracks=True)
                 result["multimodal"] = observe_workspace(source, result, job["config"], checkpoint, streaming=streaming,
@@ -304,7 +429,7 @@ class Jobs:
                 try:
                     engine = (YOLOXCPU(self.object_model) if visual["mode"] == "objects"
                               else ImageReference(self.visual_reference_path(visual["reference"])))
-                    result["visual"] = {"state": "done", **scan_objects(source, directory / "visual", engine,
+                    result["visual"] = {"state": "done", **scan_objects(source, attempt / "visual", engine,
                                                                        checkpoint=checkpoint)}
                 except (ValueError, RuntimeError) as error:
                     result["visual"] = {"state": "failed", "error": str(error)}
@@ -315,15 +440,28 @@ class Jobs:
             result["metrics"]["cpu_scope"] = "process"
             with self.lifecycle:
                 checkpoint()
+                for name in ("frames", "visual"):
+                    if (attempt / name).is_dir():
+                        (attempt / name).replace(directory / name)
                 write_json(directory / "result.json", result)
                 job.pop("observing_tracks", None)
                 job.pop("observing_visual", None)
                 self.update(directory, job, state="done", decoded=result["decoded"], analyzed=result["analyzed"],
                             position_ms=result["last_ms"], duration_ms=result["duration_ms"],
                             found=len(result["detections"]))
+                shutil.rmtree(attempt, ignore_errors=True)
+        except AnalysisPaused as error:
+            with self.lifecycle:
+                if result is not None:
+                    write_json(attempt / "partial.json", {
+                        "detections": result["detections"],
+                        "evidence_images": sum(1 for _ in (attempt / "frames").glob("*.png")),
+                    })
+                partial.unlink(missing_ok=True)
+                self.archive_attempt(directory, job, str(error))
         except Exception as error:
             with self.lifecycle:
-                cancelled = event.is_set() or isinstance(error, Cancelled)
+                cancelled = running.cancelled.is_set() or isinstance(error, Cancelled)
                 job.pop("observing_tracks", None)
                 job.pop("observing_visual", None)
                 try:
@@ -510,6 +648,9 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/benchmarks":
             self.json(getattr(self.server, "benchmark_reports", []))
             return
+        if route == "/resources":
+            self.json(self.jobs.resource_status())
+            return
         if route == "/jobs":
             states = [self.jobs.status(path.parent) for path in self.jobs.root.glob("*/job.json")]
             self.json(sorted(states, key=lambda item: item["created"], reverse=True))
@@ -529,6 +670,12 @@ class Handler(BaseHTTPRequestHandler):
             events = [event for event in state.get("state_events", ()) if event["event_id"] > after]
             self.json({"events": events, "next_after": events[-1]["event_id"] if events else after,
                        "current_state": state["state"]})
+        elif retained := re.fullmatch(
+            r"paused-evidence/([a-f0-9]{32})/(partial\.json|visual/objects\.json|(?:visual/)?frames/[0-9]{1,10}\.png)",
+            action,
+        ):
+            artifact = directory / "paused-evidence" / retained[1] / retained[2]
+            self.file(artifact, "image/png" if artifact.suffix == ".png" else "application/json")
         elif state["state"] != "done":
             raise FileNotFoundError
         elif action in ("results", "export.json", "export.csv"):
@@ -674,8 +821,9 @@ class Handler(BaseHTTPRequestHandler):
                 directory, job = self.jobs.create(name[:240], settings(body), "queued", acquisition, visual=visual)
                 self.jobs.enqueue(directory, job, url, source_type, allowed_origin=allowed_origin)
                 self.json({"id": job["id"]}, 202)
-            elif (match := JOB_PATH.fullmatch(request.path)) and match[2] == "cancel":
-                self.json({"state": self.jobs.cancel(self.jobs.root / match[1])})
+            elif (match := JOB_PATH.fullmatch(request.path)) and match[2] in ("cancel", "pause", "resume"):
+                actions = {"cancel": self.jobs.cancel, "pause": self.jobs.pause, "resume": self.jobs.resume}
+                self.json({"state": actions[match[2]](self.jobs.root / match[1])})
             elif (match := JOB_PATH.fullmatch(request.path)) and match[2] and (
                 review := re.fullmatch(r"review/(\d{1,10})", match[2])
             ):
@@ -765,10 +913,14 @@ def main():
     parser.add_argument("--data", type=Path, default=Path(".codehunter"))
     parser.add_argument("--parallel-jobs", type=int, choices=(1, 2), default=1,
                         help="Límite experimental de trabajos Vision con un trabajador cada uno.")
-    parser.add_argument("--resource-profile", choices=("default", "conservative", "auto"), default="default",
+    parser.add_argument("--resource-profile", choices=("eco", "balanced", "performance", "custom",
+                                                        "default", "conservative", "auto"), default="default",
                         help="Límites de admisión de Workspace. No cambia la configuración OCR de los trabajos.")
     parser.add_argument("--ocr-worker-budget", type=int, help="Máximo total de trabajadores OCR (1–4).")
     parser.add_argument("--ocr-cache-budget-mib", type=int, help="Reserva total para caché exacta (0–512 MiB).")
+    parser.add_argument("--max-resident-mib", type=int, help="Límite RSS de Workspace y sus procesos hijos.")
+    parser.add_argument("--min-available-mib", type=int, help="Memoria física disponible que debe conservar el sistema.")
+    parser.add_argument("--max-swap-growth-mib", type=int, help="Aumento de intercambio permitido desde el arranque.")
     parser.add_argument("--benchmark-report", action="append", default=[], type=Path, metavar="JSON",
                         help="Mostrar en Laboratorio un informe local generado fuera de Workspace.")
     parser.add_argument("--object-model", type=Path, help="Modelo ONNX local de YOLOX para la opción experimental.")
@@ -780,16 +932,23 @@ def main():
     parser.add_argument("--monitor", action="append", default=[], metavar="ID=SQLITE",
                         help="Mostrar un registro local del monitor HLS en Directos.")
     args = parser.parse_args()
-    base_budget = ResourceBudget()
-    if args.resource_profile == "conservative":
-        base_budget = ResourceBudget(1, 0)
-    elif args.resource_profile == "auto":
-        from .hardware import physical_memory, process_cpu_count
+    from .hardware import physical_memory, process_cpu_count
 
-        base_budget = suggested_budget(process_cpu_count() or os.cpu_count(), physical_memory(platform.system()))
+    physical = physical_memory(platform.system())
+    profile = {"auto": "balanced", "conservative": "eco"}.get(args.resource_profile, args.resource_profile)
+    base_budget, base_limits = resource_profile(profile, physical)
+    if args.resource_profile == "auto":
+        base_budget = suggested_budget(process_cpu_count() or os.cpu_count(), physical)
     try:
         budget = ResourceBudget(args.ocr_worker_budget if args.ocr_worker_budget is not None else base_budget.workers,
                                 args.ocr_cache_budget_mib if args.ocr_cache_budget_mib is not None else base_budget.cache_mib)
+        overrides = {"max_rss_mib": args.max_resident_mib, "min_available_mib": args.min_available_mib,
+                     "max_swap_growth_mib": args.max_swap_growth_mib}
+        limits = ResourceLimits(**{k: overrides[k] if overrides[k] is not None else value
+                                   for k, value in asdict(base_limits).items()})
+        if args.ocr_worker_budget is not None or args.ocr_cache_budget_mib is not None or any(
+                item is not None for item in overrides.values()):
+            profile = "custom"
     except ValueError as error:
         parser.error(str(error))
     if shutil.which("ffmpeg") is None:
@@ -829,7 +988,8 @@ def main():
         try:
             server.jobs = Jobs(args.data.resolve(), parallel_jobs=args.parallel_jobs,
                                speech_engine=speech_engine, speech_language=args.speech_language, budget=budget,
-                               object_model=args.object_model.resolve() if args.object_model is not None else None)
+                               object_model=args.object_model.resolve() if args.object_model is not None else None,
+                               monitor=ResourceMonitor(), limits=limits, profile=profile)
         except ValueError as error:
             parser.error(str(error))
         server.origin = f"http://127.0.0.1:{server.server_port}"

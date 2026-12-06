@@ -9,6 +9,7 @@ from typing import Protocol
 from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
 
 from .decoding import decoded_video, display_image
+from .resource_monitor import AnalysisPaused
 from .results import write_json
 
 
@@ -149,36 +150,42 @@ def scan_objects(source, output, engine: VisualEngine, *, max_frames=MAX_FRAMES,
     with tempfile.TemporaryDirectory(prefix="codehunter-objects-", dir=output.parent) as temporary:
         staged = Path(temporary) / "result"
         (staged / "frames").mkdir(parents=True)
-        with decoded_video(source, checkpoint) as video:
-            for frame in video.frames:
-                if analyzed == max_frames:
-                    limited = True
-                    break
-                image = display_image(frame)
-                detections = engine.detect(image)
-                checkpoint()
-                if detections:
-                    file = f"{analyzed}.png"
-                    evidence = staged / "frames" / file
-                    image.save(evidence)
-                    evidence_bytes += evidence.stat().st_size
-                    if evidence_bytes > MAX_EVIDENCE_BYTES:
-                        raise ValueError("La prueba de objetos supera el límite de evidencias.")
-                    timestamp = (frame.pts * frame.time_base - video.origin
-                                 if frame.pts is not None and frame.time_base and video.origin is not None else None)
-                    observations.append({"frame": analyzed, "image": file, "pts": frame.pts,
-                                         "time_base": str(frame.time_base) if frame.time_base else None,
-                                         "timestamp_ms": round(timestamp * 1000) if timestamp is not None else None,
-                                         "objects": [{"label": item.label, "score": item.score, "box": item.box}
-                                                     for item in detections]})
-                analyzed += 1
-        if not analyzed:
+        pause = None
+        try:
+            with decoded_video(source, checkpoint) as video:
+                for frame in video.frames:
+                    if analyzed == max_frames:
+                        limited = True
+                        break
+                    image = display_image(frame)
+                    detections = engine.detect(image)
+                    checkpoint()
+                    if detections:
+                        file = f"{analyzed}.png"
+                        evidence = staged / "frames" / file
+                        image.save(evidence)
+                        evidence_bytes += evidence.stat().st_size
+                        if evidence_bytes > MAX_EVIDENCE_BYTES:
+                            raise ValueError("La prueba de objetos supera el límite de evidencias.")
+                        timestamp = (frame.pts * frame.time_base - video.origin
+                                     if frame.pts is not None and frame.time_base and video.origin is not None else None)
+                        observations.append({"frame": analyzed, "image": file, "pts": frame.pts,
+                                             "time_base": str(frame.time_base) if frame.time_base else None,
+                                             "timestamp_ms": round(timestamp * 1000) if timestamp is not None else None,
+                                             "objects": [{"label": item.label, "score": item.score, "box": item.box}
+                                                         for item in detections]})
+                    analyzed += 1
+            checkpoint()
+        except AnalysisPaused as error:
+            pause = error
+        if not analyzed and pause is None:
             raise ValueError("El origen no devolvió fotogramas de vídeo.")
         report = {"engine": engine.name, "frames_analyzed": analyzed, "coverage_limited": limited,
                   "evidence_bytes": evidence_bytes, "observations": observations}
         write_json(staged / "objects.json", report)
-        checkpoint()
         staged.rename(output)
+        if pause is not None:
+            raise pause
     return report
 
 

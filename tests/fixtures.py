@@ -47,10 +47,11 @@ def make_fixture(directory):
     return video, expected
 
 
-def encode(video, width, height, fps, images, quality):
+def encode(video, width, height, fps, images, quality, *, workers=None):
+    threading = ["-threads", str(workers)] if workers is not None else []
     command = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "rawvideo", "-pixel_format", "rgb24",
                "-video_size", f"{width}x{height}", "-framerate", str(fps), "-i", "-", "-c:v", "libx264",
-               "-preset", "ultrafast", "-crf", str(quality), "-pix_fmt", "yuv420p", str(video)]
+               "-preset", "ultrafast", "-crf", str(quality), *threading, "-pix_fmt", "yuv420p", str(video)]
     with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
         for image in images:
             encoder.stdin.write(image.tobytes())

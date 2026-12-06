@@ -26,3 +26,20 @@ def suggested_budget(cpu_count, physical_bytes):
     if cpu_count < 8 or physical_bytes < 16 * gib:
         return ResourceBudget(2, 64)
     return ResourceBudget(4, 256)
+
+
+def resource_profile(name, physical_bytes):
+    """Return admission limits, plus resident, host-headroom and swap-growth limits in MiB."""
+    from .resource_monitor import MIB, ResourceLimits
+
+    limits = {
+        "eco": (ResourceBudget(1, 0), 1536, 2048, 256),
+        "balanced": (ResourceBudget(2, 64), 2560, 2048, 384),
+        "performance": (ResourceBudget(4, 256), 4096, 2048, 512),
+        "default": (ResourceBudget(), 2560, 2048, 384),
+    }
+    admission, rss, reserve, swap = limits["balanced" if name == "custom" else name]
+    if physical_bytes:
+        rss = min(rss, max(512, physical_bytes // (4 * MIB)))
+        reserve = min(reserve, max(512, physical_bytes // (8 * MIB)))
+    return admission, ResourceLimits(rss, reserve, swap)

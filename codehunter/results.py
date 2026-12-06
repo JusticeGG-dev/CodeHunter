@@ -15,7 +15,9 @@ def read_json(path):
 
 def write_json(path, value):
     temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    with temporary.open("w", encoding="utf-8") as target:
+        json.dump(value, target, ensure_ascii=False, indent=2)
+        target.write("\n")
     temporary.replace(path)
 
 
@@ -37,6 +39,7 @@ class Evidence:
         self.classify = lru_cache(maxsize=2048)(classifier.score) if classifier is not None else None
         self.relevance = {} if self.classify is not None else None
         self.appearance_relevance = {}
+        self.preserved = False
 
     def __enter__(self):
         self.frames.mkdir(parents=True, exist_ok=True)
@@ -54,11 +57,17 @@ class Evidence:
 
     def __exit__(self, error_type, error, traceback):
         try:
-            if error_type is not None:
+            if error_type is not None and not self.preserved:
                 for name in self.saved:
                     (self.frames / name).unlink(missing_ok=True)
         finally:
             os.close(self.lock_fd)
+
+    def preserve(self):
+        write_json(self.frames.parent / "partial.json", {
+            "detections": self.rows, "evidence_images": len(self.frame_refs),
+        })
+        self.preserved = True
 
     def size(self):
         return sum((self.frames / name).stat().st_size for name in self.frame_refs)

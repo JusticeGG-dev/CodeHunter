@@ -6,3 +6,4 @@ pyobjc-framework-CoreML==13.1 ; sys_platform == "darwin"
 pyobjc-framework-Quartz==13.1 ; sys_platform == "darwin"
 pyobjc-framework-Vision==13.1 ; sys_platform == "darwin"
 yt-dlp==2026.11.23
+psutil==7.2.2
