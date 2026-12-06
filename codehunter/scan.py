@@ -13,6 +13,7 @@ from .acquisition import HTTPSMedia
 from .decoding import DecodeError, decoded_video, display_image
 from .engines import EngineRegistry, FrameEngine, VisionCodeEngine, ascii_code_candidates, default_registry, recommended_ocr
 from .process_metrics import peak_rss_bytes
+from .resource_monitor import AnalysisPaused
 from .results import Evidence, group_detections
 from .reuse import PixelReuseCache
 from .search import Classifier, RulesClassifier, SearchProfile, example_pattern, tokens
@@ -111,7 +112,7 @@ def candidate_text(line, kind, pattern):
 def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, *,
          checkpoint=lambda: None, engine: FrameEngine | None = None,
          registry: EngineRegistry | None = None, classifier: Classifier | None = None,
-         max_in_flight: int | None = None):
+         max_in_flight: int | None = None, limit_preparation=None):
     """Scan a path or seekable/sequential byte reader, without the web app."""
     started = perf_counter()
     cpu_started = process_time()
@@ -166,11 +167,15 @@ def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, 
     checkpoint()
     with Evidence(Path(output), classifier) as evidence:
         try:
-            result = process(source, evidence, config, rate, create_engine, measured_progress, checkpoint, max_in_flight)
+            result = process(source, evidence, config, rate, create_engine, measured_progress, checkpoint,
+                             max_in_flight, limit_preparation)
+            result["search"] = group_detections(evidence.rows, evidence.relevance, checkpoint=checkpoint)
+        except AnalysisPaused:
+            evidence.preserve()
+            raise
         finally:
-            if isinstance(source, HTTPSMedia) and source.failure is not None:
+            if isinstance(source, HTTPSMedia) and source.failure is not None and not evidence.preserved:
                 raise source.failure
-        result["search"] = group_detections(evidence.rows, evidence.relevance, checkpoint=checkpoint)
         result["search"]["hit_frames"] = evidence.hit_frames
         if evidence.appearance_relevance:
             result["search"]["appearance_relevance"] = {
@@ -191,7 +196,7 @@ def scan(source, output, config, progress=lambda *args: None, ocr_factory=None, 
         return result
 
 
-def process(source, evidence, config, rate, create_engine, progress, checkpoint, max_in_flight):
+def process(source, evidence, config, rate, create_engine, progress, checkpoint, max_in_flight, limit_preparation):
     workers = config["workers"]
     reuse_identical = config["reuse_identical"]
     cache_mib = config.get("reuse_cache_mib", 0)
@@ -253,22 +258,29 @@ def process(source, evidence, config, rate, create_engine, progress, checkpoint,
                             continue
                         last_bucket = bucket
                 position = (stamp, origin, frame.pts, frame.time_base, number)
+                constrained = limit_preparation is not None and limit_preparation()
+                if constrained:
+                    if pixel_cache is not None:
+                        pixel_cache.clear()
+                    previous_image = previous_work = None
+                    while pending:
+                        finish(video.duration_ms)
                 image = work = None
                 if stamp is not None or rate is None:
                     image = display_image(frame)
                     if (previous_image is not None and image.size == previous_image.size and
                             ImageChops.difference(previous_image, image).getbbox(alpha_only=False) is None):
                         work = previous_work
-                    elif pixel_cache is not None:
+                    elif pixel_cache is not None and not constrained:
                         work, started = pixel_cache.resolve(image, submit)
                         ocr_frames += started
                     else:
                         work = submit(image)
                         ocr_frames += 1
-                    previous_image = image if reuse_identical else None
+                    previous_image = image if reuse_identical and not constrained else None
                     previous_work = work
                 pending.append((decoded, image, position, work))
-                if len(pending) >= max_in_flight:
+                if len(pending) >= (1 if constrained else max_in_flight):
                     finish(video.duration_ms)
             while pending:
                 finish(video.duration_ms)

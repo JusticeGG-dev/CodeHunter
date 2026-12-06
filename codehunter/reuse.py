@@ -10,6 +10,10 @@ class PixelReuseCache:
         self.entries = OrderedDict()
         self.retained_bytes = 0
 
+    def clear(self):
+        self.entries.clear()
+        self.retained_bytes = 0
+
     def resolve(self, image, submit):
         retained = image.width * image.height * 3
         if retained > self.budget_bytes:

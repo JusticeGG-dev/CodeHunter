@@ -22,6 +22,7 @@ from tests.benchmark_v05 import corpus, hits, scores, sha256, write_json
 from tests.benchmark_v05_adaptive import check_originals, expected_pairs
 from tests.benchmark_v05_regions import VisionPacking
 from tests.fixtures import encode
+from tests.corpus_card_validation import validate, witness_card
 
 
 SIZE = (1280, 720)
@@ -67,12 +68,12 @@ def render_card(case, size):
     return card
 
 
-def fixture_frames(clips, cases, total):
+def fixture_frames(clips, cases, total, witnesses=None):
     by_frame = {}
     for case in cases:
         card = render_card(case, SIZE)
         for frame in range(case["frame"], case["frame"] + case["count"]):
-            by_frame[frame] = (card, case["x"], case["y"])
+            by_frame[frame] = (card, case)
     index = 0
     for clip in cycle(clips):
         begin = index
@@ -83,8 +84,17 @@ def fixture_frames(clips, cases, total):
                 y = round(8 + 6 * math.cos(index / 197))
                 image = display_image(frame).crop((x, y, x + SIZE[0], y + SIZE[1]))
                 if index in by_frame:
-                    card, left, top = by_frame[index]
+                    card, case = by_frame[index]
+                    left, top = case["x"], case["y"]
+                    box = (left, top, left + card.width, top + card.height)
+                    before = image.crop(box) if witnesses is not None else None
                     image.paste(card, (left, top), card)
+                    if before is not None:
+                        line = f"{case['label']} {case['text']}"
+                        font = ImageFont.load_default(size=case["font_px"])
+                        padding_left, padding_top, _, _ = font.getbbox(line)
+                        witnesses.append({"text": case["text"], "frame": index, "glyphs": witness_card(
+                            before, image.crop(box), case, font, line, padding_left, padding_top)})
                 yield image
                 index += 1
                 if index == total:
@@ -103,22 +113,26 @@ def generate(directory, sources, seconds):
     directory.mkdir(parents=True, exist_ok=True)
     total = seconds * FPS
     cases = list(scheduled_text(total))
+    witnesses = []
     with TemporaryDirectory() as name:
         work = Path(name)
         clips = []
         for index, (source, offset) in enumerate(zip(sources, (24, 19), strict=True)):
             clip = work / f"source{index}.mp4"
-            ffmpeg("-ss", offset, "-i", source, "-t", 60, "-an", "-vf",
-                   "fps=30,scale=1296:736:flags=bicubic", "-c:v", "libx264",
-                   "-preset", "ultrafast", "-crf", 22, "-pix_fmt", "yuv420p", clip)
+            ffmpeg("-ss", offset, "-i", source, "-an", "-vf",
+                   "fps=30,scale=1296:736:flags=bicubic", "-frames:v", 60 * FPS, "-c:v", "libx264",
+                   "-preset", "ultrafast", "-crf", 22, "-threads", 2, "-pix_fmt", "yuv420p", clip)
             clips.append(clip)
-        encode(partial, *SIZE, FPS, fixture_frames(clips, cases, total), 29)
+        encode(partial, *SIZE, FPS, fixture_frames(clips, cases, total, witnesses), 29, workers=2)
         partial.rename(target)
+    digest = sha256(target)
     write_json(directory / "truth.json", {"fps": FPS, "frames": total, "resolution": SIZE, "cases": cases,
-               "input_sha256": sha256(target), "source_sha256": [sha256(p) for p in sources],
+               "input_sha256": digest, "source_sha256": [sha256(p) for p in sources],
                "sources": SOURCE_PAGES, "source_offsets_seconds": [24, 19],
                "source_loop_seconds": 120, "crop_changes_continuously": True, "crf": 29,
                "annotation_rendering": "original_frame_index_v2"})
+    write_json(directory / "cards.json", {"input_sha256": digest, "cards": witnesses})
+    validate(directory)
 
 
 def measure(directory, output, workers, pending_frames=None, packing="rgba"):
@@ -208,6 +222,7 @@ if __name__ == "__main__":
     actions = parser.add_mutually_exclusive_group(required=True)
     actions.add_argument("--background", type=Path, nargs=2)
     actions.add_argument("--output", type=Path)
+    actions.add_argument("--verify-cards", action="store_true")
     parser.add_argument("--seconds", type=int, default=1800)
     parser.add_argument("--workers", type=int, choices=range(1, 5), default=2)
     parser.add_argument("--pending-frames", type=int)
@@ -215,5 +230,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.background:
         generate(args.directory, args.background, args.seconds)
+    elif args.verify_cards:
+        validate(args.directory)
     else:
         measure(args.directory, args.output, args.workers, args.pending_frames, args.packing)

@@ -11,7 +11,7 @@ from .acquisition import MAX_SOURCE
 
 
 MAX_RESPONSE = 32 * 1024**2
-TERMINAL_STATES = {"done", "failed", "cancelled"}
+TERMINAL_STATES = {"done", "failed", "cancelled", "paused"}
 
 
 class WorkspaceError(RuntimeError):
