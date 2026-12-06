@@ -14,31 +14,54 @@ from codehunter.resource_monitor import ResourceLimits, ResourceMonitor
 
 
 def terminate(child):
+    try:
+        root = psutil.Process(child.pid)
+        tracked = [root, *root.children(recursive=True)]
+    except psutil.NoSuchProcess:
+        tracked = []
+    method = "process_tree"
     if os.name == "posix":
         # The benchmark starts a new session. Its workers inherit this group.
         try:
             os.killpg(child.pid, signal.SIGTERM)
+            method = "process_group"
         except ProcessLookupError:
             pass
-        try:
-            child.wait(timeout=1)
-        except subprocess.TimeoutExpired:
+        except PermissionError:
             pass
-        try:
-            os.killpg(child.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        child.wait(timeout=2)
-    else:
-        descendants = psutil.Process(child.pid).children(recursive=True) if child.poll() is None else []
-        tracked = [*descendants, psutil.Process(child.pid)] if child.poll() is None else descendants
-        for process in reversed(tracked):
+    if method == "process_tree":
+        for process in tracked:
             try:
-                process.kill()
+                process.terminate()
             except psutil.NoSuchProcess:
                 pass
-        psutil.wait_procs(tracked, timeout=2)
-        child.wait(timeout=2)
+    try:
+        child.wait(timeout=0.6)
+    except subprocess.TimeoutExpired:
+        pass
+    _, remaining = psutil.wait_procs(tracked[1:], timeout=0.6)
+    if method == "process_group" and (remaining or child.poll() is None):
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    for process in remaining:
+        try:
+            process.kill()
+        except psutil.NoSuchProcess:
+            pass
+    if child.poll() is None:
+        child.kill()
+    child.wait(timeout=2)
+    # An orphaned zombie has exited and holds no live memory.
+    _, remaining = psutil.wait_procs(remaining, timeout=0.6)
+    for process in remaining:
+        try:
+            if process.status() != psutil.STATUS_ZOMBIE:
+                raise RuntimeError("The supervisor could not stop every tracked descendant.")
+        except psutil.NoSuchProcess:
+            continue
+    return method
 
 
 def guarded(command, limits, timeout_seconds, telemetry):
@@ -73,8 +96,8 @@ def guarded(command, limits, timeout_seconds, telemetry):
                     decision = decision or "time_budget"
                 record(event="sample", sample=asdict(sample), stop_reason=decision)
                 if decision is not None:
-                    terminate(child)
-                    record(event="stopped", stop_reason=decision, returncode=child.returncode)
+                    method = terminate(child)
+                    record(event="stopped", stop_reason=decision, returncode=child.returncode, termination=method)
                     return 75
                 time.sleep(0.20)
             record(event="complete", returncode=child.returncode, tree_peak_rss_bytes=monitor.peak_tree_rss_bytes)

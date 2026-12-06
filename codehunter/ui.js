@@ -202,16 +202,18 @@ async function refreshJobView() {
 }
 
 async function loadResources() {
-  const {current, limits, profile, admission_blocked, reduced_preparation} = await api("/resources");
+  const {current, limits, profile, admission_blocked, reduced_preparation, tree_peak_rss_bytes} = await api("/resources");
   const memory = (bytes) => bytes == null ? "Sin medición" : number.format(Math.round(bytes / 1048576)) + " MiB";
   const pct = (value) => value == null ? "Sin medición" : number.format(value) + " %";
   const profileName = {eco: "Eco", balanced: "Balanced", performance: "Performance",
     custom: "Custom", default: "Predeterminado"};
   const fields = [["Perfil de recursos", profileName[profile] || profile],
     ["Memoria residente de CodeHunter y sus procesos", memory(current?.tree_rss_bytes)],
+    ["Pico residente de CodeHunter", memory(tree_peak_rss_bytes)],
     ["Memoria disponible en el equipo", memory(current?.ram_available_bytes)],
     ["Intercambio del sistema", memory(current?.swap_used_bytes)],
     ["CPU del equipo", pct(current?.cpu_percent)],
+    ["CPU de CodeHunter (100 % por núcleo)", pct(current?.tree_cpu_percent)],
     ["GPU del equipo", pct(current?.gpu_percent)],
     ["Temperatura CPU", current?.temperature_c == null ? "Sin medición" : number.format(current.temperature_c) + " °C"]];
   if (limits) fields.push(["Límite residente", memory(limits.max_rss_mib * 1048576)]);

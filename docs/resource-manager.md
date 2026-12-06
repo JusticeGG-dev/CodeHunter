@@ -27,7 +27,7 @@ Con poco margen, el análisis vacía la caché exacta y limita la preparación a
 
 Desde la cola se puede pausar un vídeo conservado localmente. Los PNG, PTS y observaciones de un intento pausado se guardan en un archivo separado. Se puede consultar el manifiesto desde la cola. Para reanudar, elige el trabajo pausado cuando se recupere el margen de memoria. El nuevo intento analiza el archivo local desde el primer original y conserva las evidencias del intento anterior. El estado pausado se restaura al abrir Workspace. Un streaming puede guardar evidencias parciales al pausarse y requiere crear una nueva adquisición para analizar otra vez.
 
-Los controles de rendimiento usan un supervisor de procesos separado, con una muestra cada 200 ms y un plazo de parada. Registra el pico residente del árbol y diferencia una salida normal de un corte por presión. En POSIX, la señal de parada alcanza el grupo del experimento. Empieza con un trabajador y un extracto pequeño. Las mediciones por encima del límite quedan interrumpidas y se registran como parciales.
+Los controles de rendimiento usan un supervisor de procesos separado, con una muestra cada 200 ms y un plazo de parada. Registra el pico residente del árbol y diferencia una salida normal de un corte por presión. En POSIX intenta detener el grupo del experimento y usa los PID que controla si la señal de grupo se rechaza. Empieza con un trabajador y un extracto pequeño. Las mediciones por encima del límite quedan interrumpidas y se registran como parciales.
 
 ```sh
 python -m tests.resource_guard --max-resident-mib 1024 --min-available-mib 3072 \

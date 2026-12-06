@@ -1,6 +1,7 @@
 """Small controls for resource pressure, the process tree and preserved evidence."""
 from dataclasses import replace
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -10,6 +11,9 @@ import time
 import unittest
 from unittest.mock import patch
 
+import psutil
+from PIL import Image, ImageFont
+
 from codehunter.core import scan, settings
 from codehunter.resource_monitor import MIB, ResourceLimits, ResourceMonitor, ResourceSample
 from codehunter.resources import resource_profile
@@ -17,7 +21,9 @@ from codehunter.results import read_json
 from codehunter.web import Jobs
 from tests.test_portable_evidence import FixtureEngine
 from tests.test_portable_workspace import short_video
-from tests.resource_guard import guarded
+from tests.resource_guard import guarded, terminate
+from tests.benchmark_v05_dynamic import render_card
+from tests.corpus_card_validation import verify_glyph, witness_card
 
 
 HEALTHY = ResourceSample(100 * MIB, 60 * MIB, 52_000 * MIB, 2, 20, 16_384 * MIB, 6000 * MIB, 1024 * MIB, 0, "normal")
@@ -52,6 +58,23 @@ def wait_for(jobs, folder, state):
 
 
 class ResourceManagerTests(unittest.TestCase):
+    def test_card_raster_rejects_missing_and_wrong_final_glyph(self):
+        case = {"text": "M3C", "label": "COUPON", "font_px": 32, "blur": 0.6, "x": 0, "y": 0}
+        card = render_card(case, (600, 200))
+        before = Image.new("RGB", card.size, "#cccccc")
+        correct = before.copy()
+        correct.paste(card, (0, 0), card)
+        font = ImageFont.load_default(size=case["font_px"])
+        line = "COUPON " + case["text"]
+        left, top, _, _ = font.getbbox(line)
+        last = witness_card(before, correct, case, font, line, left, top)[-1]
+        self.assertTrue(verify_glyph(correct.convert("L"), last)["valid"])
+        self.assertFalse(verify_glyph(before.convert("L"), last)["valid"])
+        wrong = before.copy()
+        wrong_card = render_card({**case, "text": "M3X"}, (600, 200))
+        wrong.paste(wrong_card, (0, 0), wrong_card)
+        self.assertFalse(verify_glyph(wrong.convert("L"), last)["valid"])
+
     def test_virtual_reservation_does_not_count_as_resident_memory(self):
         self.assertIsNone(LIMITS.stop_reason(HEALTHY))
         for changes, reason in [
@@ -105,8 +128,26 @@ class ResourceManagerTests(unittest.TestCase):
             last = json.loads(path.read_text().splitlines()[-1])
             self.assertEqual(last["stop_reason"], "memory_pressure")
             self.assertEqual(last["event"], "stopped")
-            import psutil
             self.assertFalse(psutil.pid_exists(processes[0]))
+
+    @unittest.skipUnless(os.name == "posix", "process group signals are a POSIX mechanism")
+    def test_strict_guard_falls_back_to_owned_pids_when_group_signal_is_denied(self):
+        source = ("import subprocess,sys,time; child=subprocess.Popen([sys.executable,'-c','import time; time.sleep(20)']); "
+                  "print(child.pid,flush=True); time.sleep(20)")
+        with subprocess.Popen([sys.executable, "-c", source], stdout=subprocess.PIPE,
+                              text=True, start_new_session=True) as parent:
+            child = psutil.Process(int(parent.stdout.readline()))
+            try:
+                with patch("tests.resource_guard.os.killpg", side_effect=PermissionError):
+                    self.assertEqual(terminate(parent), "process_tree")
+                self.assertIsNotNone(parent.poll())
+                if child.is_running():
+                    self.assertEqual(child.status(), psutil.STATUS_ZOMBIE)
+            finally:
+                if parent.poll() is None:
+                    parent.kill()
+                if child.is_running() and child.status() != psutil.STATUS_ZOMBIE:
+                    child.kill()
 
     def test_pressure_pauses_and_reopens_a_job_without_replacing_its_evidence(self):
         monitor = FakeMonitor()

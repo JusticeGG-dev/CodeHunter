@@ -44,7 +44,7 @@ def witness_card(before, composited, case, font, line, left, top):
     return positions
 
 
-def test_glyph(card, expected):
+def verify_glyph(card, expected):
     x1, y1, x2, y2 = expected["box"]
     actual = card.crop((x1, y1, x2, y2))
     match = unpack(actual.size, expected["expected"])
@@ -90,7 +90,7 @@ def validate(directory):
                 if not (0 <= x < x + w <= image.width and 0 <= y < y + h <= image.height):
                     raise ValueError(f"Tarjeta recortada en el fotograma {index}.")
                 grayscale = image.crop((x, y, x + w, y + h))
-                glyphs = [test_glyph(grayscale, glyph) for glyph in row["glyphs"]]
+                glyphs = [verify_glyph(grayscale, glyph) for glyph in row["glyphs"]]
                 records.append({"code": row["text"], "frame": index, "pts": frame.pts,
                                 "time_base": str(frame.time_base), "valid": all(glyph["valid"] for glyph in glyphs),
                                 "glyphs": glyphs})
