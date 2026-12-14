@@ -1,4 +1,5 @@
 """Frame engine contract, composition, and built-in OCR adapters."""
+from collections import OrderedDict
 import re
 import sys
 import unicodedata
@@ -138,6 +139,18 @@ class VisionOCR:
             self.alpha = Quartz.kCGImageAlphaNoneSkipLast
             self.intent = Quartz.kCGRenderingIntentDefault
             self.handler_class = Vision.VNImageRequestHandler
+            self._pool_create = Quartz.CVPixelBufferPoolCreate
+            self._pool_buffer = Quartz.CVPixelBufferPoolCreatePixelBuffer
+            self._lock_buffer = Quartz.CVPixelBufferLockBaseAddress
+            self._unlock_buffer = Quartz.CVPixelBufferUnlockBaseAddress
+            self._bytes_per_row = Quartz.CVPixelBufferGetBytesPerRow
+            self._base_address = Quartz.CVPixelBufferGetBaseAddress
+            self._bgra_format = Quartz.kCVPixelFormatType_32BGRA
+            self._bgra_key = Quartz.kCVPixelBufferPixelFormatTypeKey
+            self._width_key = Quartz.kCVPixelBufferWidthKey
+            self._height_key = Quartz.kCVPixelBufferHeightKey
+            self._iosurface_key = Quartz.kCVPixelBufferIOSurfacePropertiesKey
+            self._pixel_pools = OrderedDict()
             with self.autorelease_pool():
                 recognition_level = (
                     Vision.VNRequestTextRecognitionLevelAccurate if level == "accurate"
@@ -150,6 +163,29 @@ class VisionOCR:
                 self.color_space = Quartz.CGColorSpaceCreateDeviceRGB()
         self.accepts = accepts
 
+    def _pixel_buffer(self, width, height):
+        key = (width, height)
+        pool = self._pixel_pools.get(key)
+        if pool is None:
+            attrs = {
+                self._bgra_key: self._bgra_format,
+                self._width_key: width,
+                self._height_key: height,
+                self._iosurface_key: {},
+            }
+            err, pool = self._pool_create(None, None, attrs, None)
+            if err or pool is None:
+                raise RuntimeError(f"Apple Vision CVPixelBufferPoolCreate: {err}")
+            self._pixel_pools[key] = pool
+            if len(self._pixel_pools) > 8:
+                self._pixel_pools.popitem(last=False)
+        else:
+            self._pixel_pools.move_to_end(key)
+        err, pixel_buffer = self._pool_buffer(None, pool, None)
+        if err or pixel_buffer is None:
+            raise RuntimeError(f"Apple Vision CVPixelBufferPoolCreatePixelBuffer: {err}")
+        return pixel_buffer
+
     @staticmethod
     def make_request(vision, level):
         request = vision.VNRecognizeTextRequest.alloc().init()
@@ -160,12 +196,21 @@ class VisionOCR:
     def observations(self, image, request):
         with self.autorelease_pool():
             width, height = image.size
-            provider = self.provider(image.convert("RGBA").tobytes())
-            cgimage = self.create_image(
-                width, height, 8, 32, width * 4, self.color_space,
-                self.alpha, provider, None, False, self.intent,
-            )
-            handler = self.handler_class.alloc().initWithCGImage_options_(cgimage, None)
+            pixel_buffer = self._pixel_buffer(width, height)
+            raw = image.convert("RGBA").tobytes("raw", "BGRA")
+            self._lock_buffer(pixel_buffer, 0)
+            try:
+                stride = self._bytes_per_row(pixel_buffer)
+                buf = self._base_address(pixel_buffer).as_buffer(height * stride)
+                row_bytes = width * 4
+                if stride == row_bytes:
+                    buf[:] = raw
+                else:
+                    for y in range(height):
+                        buf[y * stride : y * stride + row_bytes] = raw[y * row_bytes : (y + 1) * row_bytes]
+            finally:
+                self._unlock_buffer(pixel_buffer, 0)
+            handler = self.handler_class.alloc().initWithCVPixelBuffer_options_(pixel_buffer, None)
             ok, error = handler.performRequests_error_([request], None)
             if not ok:
                 raise RuntimeError(f"Apple Vision: {error}")

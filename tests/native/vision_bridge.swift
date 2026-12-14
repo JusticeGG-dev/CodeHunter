@@ -1,5 +1,6 @@
 import CoreFoundation
 import CoreGraphics
+import CoreVideo
 import Foundation
 import Vision
 
@@ -19,28 +20,61 @@ private func seconds() -> Double {
 }
 
 private final class Bridge {
-    let request = VNRecognizeTextRequest()
-    let colorSpace = CGColorSpaceCreateDeviceRGB()
+    var pool: CVPixelBufferPool?
+    var poolWidth: Int = 0
+    var poolHeight: Int = 0
 
-    init() {
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = false
+    private func pixelBuffer(width: Int, height: Int) -> CVPixelBuffer? {
+        if pool == nil || poolWidth != width || poolHeight != height {
+            let attrs: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: width,
+                kCVPixelBufferHeightKey as String: height,
+                kCVPixelBufferIOSurfacePropertiesKey as String: [:],
+            ]
+            var newPool: CVPixelBufferPool?
+            CVPixelBufferPoolCreate(kCFAllocatorDefault, nil, attrs as CFDictionary, &newPool)
+            pool = newPool
+            poolWidth = width
+            poolHeight = height
+        }
+        guard let pool = pool else { return nil }
+        var buffer: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &buffer)
+        return buffer
     }
 
     func read(_ pixels: UnsafePointer<UInt8>, width: Int, height: Int) throws -> BridgeResult {
         var times: [String: Double] = [:]
         var start = seconds()
-        guard let data = CFDataCreate(kCFAllocatorDefault, pixels, width * height * 3),
-              let provider = CGDataProvider(data: data),
-              let image = CGImage(
-                width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 24,
-                bytesPerRow: width * 3, space: colorSpace,
-                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
-                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
-              ) else {
+        guard let buffer = pixelBuffer(width: width, height: height) else {
             throw CocoaError(.coderInvalidValue)
         }
-        let handler = VNImageRequestHandler(cgImage: image, options: [:])
+        CVPixelBufferLockBaseAddress(buffer, [])
+        if let base = CVPixelBufferGetBaseAddress(buffer) {
+            let dstBytesPerRow = CVPixelBufferGetBytesPerRow(buffer)
+            let dst = base.assumingMemoryBound(to: UInt8.self)
+            let srcRowBytes = width * 3
+            for y in 0..<height {
+                let s = pixels.advanced(by: y * srcRowBytes)
+                let d = dst.advanced(by: y * dstBytesPerRow)
+                var sx = 0
+                var dx = 0
+                for _ in 0..<width {
+                    d[dx] = s[sx + 2]
+                    d[dx + 1] = s[sx + 1]
+                    d[dx + 2] = s[sx]
+                    d[dx + 3] = 255
+                    sx += 3
+                    dx += 4
+                }
+            }
+        }
+        CVPixelBufferUnlockBaseAddress(buffer, [])
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        let handler = VNImageRequestHandler(cvPixelBuffer: buffer, options: [:])
         times["graph_seconds"] = seconds() - start
         start = seconds()
         try handler.perform([request])
