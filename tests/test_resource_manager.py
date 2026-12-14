@@ -15,6 +15,7 @@ import psutil
 from PIL import Image, ImageFont
 
 from codehunter.core import scan, settings
+from codehunter.engines import VisionOCR, ocr_available
 from codehunter.resource_monitor import MIB, ResourceLimits, ResourceMonitor, ResourceSample
 from codehunter.resources import resource_profile
 from codehunter.results import read_json
@@ -204,3 +205,15 @@ class ResourceManagerTests(unittest.TestCase):
                 self.assertEqual((folder / "frames" / "0.png").read_bytes(), original)
             finally:
                 recovered.shutdown()
+
+    @unittest.skipUnless(ocr_available("vision"), "requires Apple Vision")
+    def test_vision_pixel_buffer_pools_are_bounded_and_read_text(self):
+        from PIL import Image, ImageDraw
+
+        ocr = VisionOCR("accurate")
+        for index in range(10):
+            image = Image.new("RGB", (320 + index * 16, 120), "white")
+            ImageDraw.Draw(image).text((20, 40), "CODE-42", fill="black")
+            lines = [line for line, _ in ocr.recognize(image)]
+            self.assertTrue(any("CODE-42" in line for line in lines), lines)
+        self.assertLessEqual(len(ocr._pixel_pools), 8)
