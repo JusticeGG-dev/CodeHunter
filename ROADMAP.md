@@ -1,6 +1,6 @@
 # Public roadmap
 
-The current pre-release is **v0.4.0 Alpha 2**. Milestones are planning groups. Their order and readiness depend on evidence and maintainer review.
+This checkout is **v0.4.0 Alpha 3**. Milestones are planning groups. Their order and readiness depend on evidence and maintainer review.
 
 The [development program](docs/development-program.md) defines the sequence, dependencies, and acceptance criteria for stabilization, performance, the workspace, remote sources, multimodal and live analysis, integrations, and distribution.
 

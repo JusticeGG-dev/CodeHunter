@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.4.0 Alpha 3 · candidato
+
+### Workspace
+
+- Cola y Ajustes muestran la memoria, la CPU y el perfil de recursos. Los perfiles Eco, Balanced, Performance y Custom limitan los trabajadores, la caché y la memoria.
+- Un trabajo con vídeo local se puede pausar y reanudar. La reanudación analiza el vídeo desde el principio y conserva aparte las evidencias del intento pausado.
+- Con falta de memoria, los trabajos esperan en cola o se pausan y conservan su evidencia. Ante el primer aviso de presión del sistema, el perfil predeterminado sigue trabajando con la preparación reducida. Los demás perfiles pausan.
+- Laboratorio muestra informes locales de rendimiento cargados con `--benchmark-report`.
+- Al ordenar por relevancia, cada código abre su aparición con mejor contexto. Las demás apariciones siguen disponibles.
+
+### Análisis y herramientas
+
+- El diagnóstico de hardware informa de los motores OCR comprobados en el equipo.
+- El repositorio incluye corpus y programas de medición para v0.5. Los modos adaptativos y por regiones son experimentos de laboratorio y Workspace no los usa.
+
+### Limitaciones conocidas
+
+- La pausa se comprueba entre fotogramas. Una llamada de OCR en curso termina antes de pausar. Un streaming pausado requiere una adquisición nueva.
+- En macOS, el uso de GPU y la temperatura aparecen sin medición.
+- El OCR puede perder texto difícil visible en un solo fotograma. Los 60–120 FPS sostenidos siguen en investigación.
+- Siguen pendientes la validación de un directo externo con las tres rendiciones HLS, el chat de Twitch y la incidencia de importación URL #10.
+
 ## v0.4.0 Alpha 2 · candidato correctivo
 
 - El reproductor sincroniza WebVTT y los saltos con la presentación del MP4, incluidos desplazamientos y listas de edición. Los trabajos anteriores se pueden abrir con sus PTS, resultados y PNG originales.

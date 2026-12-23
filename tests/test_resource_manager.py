@@ -99,6 +99,23 @@ class ResourceManagerTests(unittest.TestCase):
         self.assertEqual(performance_limits.max_rss_mib, 1024)
         self.assertEqual(eco.cache_mib, 0)
 
+    def test_default_profile_works_with_reduced_preparation_on_a_pressure_warning(self):
+        _, limits = resource_profile("default", 16_384 * MIB)
+        warning = replace(HEALTHY, pressure="warning")
+        self.assertIsNone(limits.stop_reason(warning))
+        self.assertTrue(limits.limited_headroom(warning))
+        for changes, reason in [
+            ({"pressure": "critical"}, "memory_pressure"),
+            ({"ram_available_bytes": 2047 * MIB}, "available_memory"),
+            ({"tree_rss_bytes": 2560 * MIB}, "tree_rss"),
+            ({"swap_growth_bytes": 384 * MIB}, "swap_growth"),
+        ]:
+            with self.subTest(reason=reason):
+                self.assertEqual(limits.stop_reason(replace(warning, **changes)), reason)
+        for name in ("eco", "balanced", "performance", "custom"):
+            with self.subTest(profile=name):
+                self.assertEqual(resource_profile(name, 16_384 * MIB)[1].stop_reason(warning), "memory_pressure")
+
     def test_process_tree_counts_a_live_child(self):
         with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(10)"]) as child:
             try:
