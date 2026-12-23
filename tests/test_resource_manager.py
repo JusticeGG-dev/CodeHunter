@@ -15,6 +15,7 @@ import psutil
 from PIL import Image, ImageFont
 
 from codehunter.core import scan, settings
+from codehunter.engines import VisionOCR, ocr_available
 from codehunter.resource_monitor import MIB, ResourceLimits, ResourceMonitor, ResourceSample
 from codehunter.resources import resource_profile
 from codehunter.results import read_json
@@ -98,6 +99,23 @@ class ResourceManagerTests(unittest.TestCase):
         self.assertLess(eco_limits.max_rss_mib, balanced_limits.max_rss_mib)
         self.assertEqual(performance_limits.max_rss_mib, 1024)
         self.assertEqual(eco.cache_mib, 0)
+
+    def test_default_profile_works_with_reduced_preparation_on_a_pressure_warning(self):
+        _, limits = resource_profile("default", 16_384 * MIB)
+        warning = replace(HEALTHY, pressure="warning")
+        self.assertIsNone(limits.stop_reason(warning))
+        self.assertTrue(limits.limited_headroom(warning))
+        for changes, reason in [
+            ({"pressure": "critical"}, "memory_pressure"),
+            ({"ram_available_bytes": 2047 * MIB}, "available_memory"),
+            ({"tree_rss_bytes": 2560 * MIB}, "tree_rss"),
+            ({"swap_growth_bytes": 384 * MIB}, "swap_growth"),
+        ]:
+            with self.subTest(reason=reason):
+                self.assertEqual(limits.stop_reason(replace(warning, **changes)), reason)
+        for name in ("eco", "balanced", "performance", "custom"):
+            with self.subTest(profile=name):
+                self.assertEqual(resource_profile(name, 16_384 * MIB)[1].stop_reason(warning), "memory_pressure")
 
     def test_process_tree_counts_a_live_child(self):
         with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(10)"]) as child:
@@ -204,3 +222,31 @@ class ResourceManagerTests(unittest.TestCase):
                 self.assertEqual((folder / "frames" / "0.png").read_bytes(), original)
             finally:
                 recovered.shutdown()
+
+    @unittest.skipUnless(ocr_available("vision"), "requires Apple Vision")
+    def test_vision_pixel_buffer_pools_are_bounded_and_read_text(self):
+        from PIL import Image, ImageDraw
+
+        ocr = VisionOCR("accurate")
+        for index in range(10):
+            image = Image.new("RGB", (320 + index * 16, 120), "white")
+            ImageDraw.Draw(image).text((20, 40), "CODE-42", fill="black")
+            lines = [line for line, _ in ocr.recognize(image)]
+            self.assertTrue(any("CODE-42" in line for line in lines), lines)
+        self.assertLessEqual(len(ocr._pixel_pools), 8)
+
+    @unittest.skipUnless(ocr_available("vision"), "requires Apple Vision")
+    def test_vision_memory_stays_flat_between_frames(self):
+        ocr = VisionOCR("fast")
+        process = psutil.Process()
+
+        def read(shade):
+            return list(ocr.recognize(Image.new("RGB", (1920, 1080), (shade, shade, shade))))
+
+        for shade in range(200, 208):
+            read(shade)
+        warm = process.memory_info().rss
+        for shade in range(208, 248):
+            read(shade)
+        # Keeping each 1080p RGBA frame would add about 316 MiB here.
+        self.assertLess(process.memory_info().rss - warm, 120 * MIB)

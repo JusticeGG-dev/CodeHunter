@@ -42,4 +42,5 @@ def resource_profile(name, physical_bytes):
     if physical_bytes:
         rss = min(rss, max(512, physical_bytes // (4 * MIB)))
         reserve = min(reserve, max(512, physical_bytes // (8 * MIB)))
-    return admission, ResourceLimits(rss, reserve, swap)
+    # Desktop systems often report a warning with memory still available. The profile nobody chose keeps working.
+    return admission, ResourceLimits(rss, reserve, swap, work_on_warning=name == "default")

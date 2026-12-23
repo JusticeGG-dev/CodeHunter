@@ -40,15 +40,17 @@ class ResourceLimits:
     max_rss_mib: int
     min_available_mib: int
     max_swap_growth_mib: int
+    work_on_warning: bool = False
 
     def __post_init__(self):
-        if any(type(value) is not int or value < 1 for value in asdict(self).values()):
+        if any(type(value) is not int or value < 1
+               for value in (self.max_rss_mib, self.min_available_mib, self.max_swap_growth_mib)):
             raise ValueError("Los límites de memoria deben ser cantidades positivas en MiB.")
 
     def stop_reason(self, sample):
         if sample is None:
             return "telemetry_unavailable"
-        if sample.pressure != "normal":
+        if sample.pressure != "normal" and not (self.work_on_warning and sample.pressure == "warning"):
             return "memory_pressure"
         if sample.ram_available_bytes < self.min_available_mib * MIB:
             return "available_memory"
@@ -60,7 +62,8 @@ class ResourceLimits:
 
     def limited_headroom(self, sample):
         return (sample is not None and
-                (sample.tree_rss_bytes >= self.max_rss_mib * MIB * 0.75
+                (sample.pressure != "normal"
+                 or sample.tree_rss_bytes >= self.max_rss_mib * MIB * 0.75
                  or sample.ram_available_bytes < self.min_available_mib * MIB * 1.5))
 
 

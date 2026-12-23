@@ -21,7 +21,7 @@ python -m codehunter.web --resource-profile custom --ocr-worker-budget 1 --ocr-c
   --max-resident-mib 1200 --min-available-mib 3072 --max-swap-growth-mib 128
 ```
 
-Con poco margen, el análisis vacía la caché exacta y limita la preparación a un fotograma. Con presión alta, falta de memoria disponible, crecimiento de intercambio o un exceso de RSS, Workspace deja los trabajos en cola y solicita una pausa a los activos. Una lectura de telemetría tardía bloquea nuevas admisiones. El límite se comprueba por muestreo y en puntos de control. Una llamada nativa en curso puede terminar después de que se solicite la pausa.
+Con poco margen, el análisis vacía la caché exacta y limita la preparación a un fotograma. Los sistemas de escritorio pueden avisar de presión con memoria todavía disponible. Con ese primer aviso, el perfil `default` sigue trabajando con la preparación limitada, y los demás perfiles pausan. Con presión alta, falta de memoria disponible, crecimiento de intercambio o un exceso de RSS, Workspace deja los trabajos en cola y solicita una pausa a los activos. Una lectura de telemetría tardía bloquea nuevas admisiones. El límite se comprueba por muestreo y en puntos de control. Una llamada nativa en curso puede terminar después de que se solicite la pausa.
 
 ## Pausa y recuperación
 

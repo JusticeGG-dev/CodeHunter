@@ -6,7 +6,7 @@ The current `main` branch provides a local Workspace with OCR, resumable job eve
 
 [Releases](https://github.com/JusticeGG-dev/CodeHunter/releases) · [Roadmap](ROADMAP.md) · [Engine SDK](docs/engine-sdk.md) · [Contributing](CONTRIBUTING.md) · [Español](docs/README.es.md)
 
-**v0.4.0 Alpha 2** (Python package version `0.4.0a2`) is the published pre-release. See the [changelog](CHANGELOG.md) and [installation and upgrade guide](docs/workspace-portable.md). Development measurements and reproduction instructions are in the [v0.5 performance plan](docs/performance-v05.md).
+This checkout is **v0.4.0 Alpha 3** (Python package version `0.4.0a3`). [Releases](https://github.com/JusticeGG-dev/CodeHunter/releases) lists the published pre-releases. See the [changelog](CHANGELOG.md) and [installation and upgrade guide](docs/workspace-portable.md). Development measurements and reproduction instructions are in the [v0.5 performance plan](docs/performance-v05.md).
 
 ## Platform and validation
 

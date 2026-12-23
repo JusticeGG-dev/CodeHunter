@@ -944,7 +944,7 @@ def main():
                                 args.ocr_cache_budget_mib if args.ocr_cache_budget_mib is not None else base_budget.cache_mib)
         overrides = {"max_rss_mib": args.max_resident_mib, "min_available_mib": args.min_available_mib,
                      "max_swap_growth_mib": args.max_swap_growth_mib}
-        limits = ResourceLimits(**{k: overrides[k] if overrides[k] is not None else value
+        limits = ResourceLimits(**{k: overrides[k] if overrides.get(k) is not None else value
                                    for k, value in asdict(base_limits).items()})
         if args.ocr_worker_budget is not None or args.ocr_cache_budget_mib is not None or any(
                 item is not None for item in overrides.values()):
