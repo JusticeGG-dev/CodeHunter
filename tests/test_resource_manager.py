@@ -234,3 +234,19 @@ class ResourceManagerTests(unittest.TestCase):
             lines = [line for line, _ in ocr.recognize(image)]
             self.assertTrue(any("CODE-42" in line for line in lines), lines)
         self.assertLessEqual(len(ocr._pixel_pools), 8)
+
+    @unittest.skipUnless(ocr_available("vision"), "requires Apple Vision")
+    def test_vision_memory_stays_flat_between_frames(self):
+        ocr = VisionOCR("fast")
+        process = psutil.Process()
+
+        def read(shade):
+            return list(ocr.recognize(Image.new("RGB", (1920, 1080), (shade, shade, shade))))
+
+        for shade in range(200, 208):
+            read(shade)
+        warm = process.memory_info().rss
+        for shade in range(208, 248):
+            read(shade)
+        # Keeping each 1080p RGBA frame would add about 316 MiB here.
+        self.assertLess(process.memory_info().rss - warm, 120 * MIB)

@@ -12,6 +12,7 @@
 
 ### Análisis y herramientas
 
+- Apple Vision reutiliza la memoria de los fotogramas. Antes crecía con cada uno hasta pausar los trabajos largos o seguidos.
 - El diagnóstico de hardware informa de los motores OCR comprobados en el equipo.
 - El repositorio incluye corpus y programas de medición para v0.5. Los modos adaptativos y por regiones son experimentos de laboratorio y Workspace no los usa.
 
